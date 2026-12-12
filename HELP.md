@@ -40,7 +40,7 @@ npm pkg set "version=$env:SEEN_VERSION"
 ```shell
 # 提交代码变更
 git add . ; 
-git commit -m "修复添加好友环节、编辑个人主页的环节 #79";
+git commit -m "feat: 手机上传图片已处理、手机验证码不做处理、jooq替换，closes #81";
 # 拉取主线代码并变基，创建版本Tag
 git pull origin main --rebase ; git tag -a v$env:SEEN_VERSION -m "发布版本$env:SEEN_VERSION";
 # 推送标签与开发分支
