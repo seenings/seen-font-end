@@ -11,7 +11,6 @@ export const PathEnum = Enum({
     SettingPage: "consumer/first/SettingPage",
     Welcome: "consumer/WelcomePage",
     ChatWindow: "consumer/chat/ChatWindow",
-    WriteZone: "consumer/enter/WriteZone",
     AboutSeen: "consumer/sys/AboutSeen",
     PrivacySecurity: "consumer/sys/PrivacySecurity",
     PersonIntroduce: "consumer/introduce/PersonIntroduce",
