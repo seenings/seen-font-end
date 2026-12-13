@@ -30,9 +30,9 @@
           alt="welcome"
           fit="cover"
           height="4rem"
-          src="/img/welcome.jpeg?url"
+          src="/img/welcome.svg?url"
           width="4rem"
-          @click="imagePreview(['/img/welcome.jpeg?url'], 0)"
+          @click="imagePreview(['/img/welcome.svg?url'], 0)"
       />
     </van-col>
     <van-col class="seen-left" span="8">

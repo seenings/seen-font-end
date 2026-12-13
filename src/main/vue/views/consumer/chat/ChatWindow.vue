@@ -145,7 +145,7 @@
 </template>
 
 <script lang="ts" setup>
-import {computed, nextTick, onMounted, type Ref, ref, watch} from "vue";
+import {computed, nextTick, onMounted, onUnmounted, toRaw, type Ref, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 
 import {useWindowSize} from "@vant/use";
@@ -266,19 +266,15 @@ const afterRead = (items: UploaderFileListItem | UploaderFileListItem[]) => {
     file: photoFile,
     sendTime: new Date(),
   };
-  let length = localChatMessages.value.push(localChatMessage);
+  localChatMessages.value.push(localChatMessage);
   //清理聊天框
   onInputClear();
   //上传照片
   uploadPhoto(photoFile).then((photoId) => {
     //发送照片消息
     sendPhotoMessage(photoId).then((remoteId: number) => {
-      // 更新本地聊天记录
-      let data = {
-        ...localChatMessage,
-        remoteId,
-      };
-      localChatMessages.value.splice(length - 1, 1, data);
+      // 收敛乐观消息：若 SSE 已推送同 ID 则丢弃本地那条，避免重复显示
+      finalizeOptimisticMessage(localChatMessage, remoteId);
       historyIdToRemoteChatMessage([remoteId]);
     });
   });
@@ -349,19 +345,15 @@ const onVoiceStart = () => {
             file: audioFile.value,
             sendTime: new Date(),
           };
-          let length = localChatMessages.value.push(localChatMessage);
+          localChatMessages.value.push(localChatMessage);
           //清理聊天框
           onInputClear();
           //上传录音
           uploadVoice(audioFile.value).then((res: number) => {
             //发送录音
             sendVoiceMessage(res).then((remoteId: number) => {
-              // 更新本地聊天记录
-              let data = {
-                ...localChatMessage,
-                remoteId,
-              };
-              localChatMessages.value.splice(length - 1, 1, data);
+              // 收敛乐观消息：若 SSE 已推送同 ID 则丢弃本地那条，避免重复显示
+              finalizeOptimisticMessage(localChatMessage, remoteId);
               historyIdToRemoteChatMessage([remoteId]);
             });
           });
@@ -557,14 +549,67 @@ const updateLocalChatMessageByRemoteId = (
   });
 };
 /**
+ * 本地聊天记录按 remoteId 去重。
+ * 同一个远端消息可能经由「历史列表查询」「SSE 实时推送」两条路径进入，
+ * 不去重会出现两条内容/头像/时间完全相同的消息。
+ * remoteId 为 null 的是尚未落库的乐观消息，必须保留（用引用隔离）。
+ */
+const dedupeLocalChatMessages = () => {
+  const seen = new Set<number>();
+  localChatMessages.value = localChatMessages.value.filter((item) => {
+    if (item.remoteId === null) return true;
+    if (seen.has(item.remoteId)) return false;
+    seen.add(item.remoteId);
+    return true;
+  });
+};
+
+/**
+ * 发送成功后收敛乐观消息：
+ * 若 SSE 已抢先推送同一条消息（服务端先于 HTTP 响应推 SSE），
+ * 则丢弃乐观插入的那条、保留 SSE 那条，避免同一条消息显示两次。
+ */
+const finalizeOptimisticMessage = (
+    optimistic: LocalChatMessage,
+    remoteId: number
+) => {
+  const list = localChatMessages.value;
+  // 数组元素是 Vue 响应式 Proxy，与原始对象 !==，需用 toRaw 比较
+  const optimisticRaw = toRaw(optimistic);
+  const optimisticIdx = list.findIndex((item) => toRaw(item) === optimisticRaw);
+  if (optimisticIdx < 0) {
+    dedupeLocalChatMessages();
+    return;
+  }
+  const sseIdx = list.findIndex(
+      (item, idx) => idx !== optimisticIdx && item.remoteId === remoteId
+  );
+  if (sseIdx >= 0) {
+    list.splice(optimisticIdx, 1);
+  } else {
+    list.splice(optimisticIdx, 1, {...optimistic, remoteId});
+  }
+  dedupeLocalChatMessages();
+};
+
+/**
  * 更新ID对应列表
  * @param historyIds  聊天记录ID作为数据
  */
 const updateLocalIdToHistoryIdMap = (historyIds: number[]) => {
+  // 入口先去重，避免历史查询与 SSE 推送带回相同 ID 时重复 push
+  dedupeLocalChatMessages();
+  const existingRemoteIds = new Set(
+      localChatMessages.value
+          .map((item) => item.remoteId)
+          .filter((id): id is number => id !== null)
+  );
   for (let i = 0; i < historyIds.length; i++) {
     let remoteId = historyIds[i];
-    if (remoteId)
-        //先填充空白，后续获取远端数据后填充
+    // 已存在的 ID 直接跳过，不再重复填充
+    if (remoteId && !existingRemoteIds.has(remoteId)) {
+      existingRemoteIds.add(remoteId);
+      //先填充空白，后续获取远端数据后填充
       localChatMessages.value.push({
         remoteId: remoteId,
         contentType: ContentType.NONE,
@@ -572,6 +617,7 @@ const updateLocalIdToHistoryIdMap = (historyIds: number[]) => {
         file: null,
         sendTime: new Date(),
       });
+    }
   }
   nextTick(() => {
     onChatRecordListEndChange();
@@ -675,7 +721,7 @@ const onSendClick = () => {
     file: null,
     sendTime: new Date(),
   };
-  let length = localChatMessages.value.push(localChatMessage);
+  localChatMessages.value.push(localChatMessage);
   nextTick(() => {
     onChatRecordListEndChange();
   });
@@ -683,12 +729,8 @@ const onSendClick = () => {
   onInputClear();
   //上传和发送文本
   sendChatTextMessage(text).then((remoteId: number) => {
-    // 更新本地聊天记录
-    let data = {
-      ...localChatMessage,
-      remoteId,
-    };
-    localChatMessages.value.splice(length - 1, 1, data);
+    // 收敛乐观消息：若 SSE 已推送同 ID 则丢弃本地那条，避免重复显示
+    finalizeOptimisticMessage(localChatMessage, remoteId);
     nextTick(() => {
       onChatRecordListEndChange();
     });
@@ -769,6 +811,10 @@ const eventSourceByTwoChat = new EventSource(
 eventSourceByTwoChat.onmessage = function (event) {
   doMessage(event.data);
 };
+// 组件卸载时关闭 SSE，避免反复进出聊天页累积多条连接导致消息重复推送
+onUnmounted(() => {
+  eventSourceByTwoChat.close();
+});
 /**
  * 处理刚接收的新消息
  * @param newHistoryId  消息
