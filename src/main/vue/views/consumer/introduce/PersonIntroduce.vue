@@ -799,7 +799,7 @@ const focus = ref<boolean>(false);
 const destUserIdToFocus = () => {
   const config = {
     ...API_BASIC_INFO.destUserIdToFocus,
-    data: [pageUserId],
+    data: [pageUserId.value],
   };
   seenAxios<R<Record<number, boolean>>>(config).then((res) => {
     if (res.data.data[pageUserId.value] === undefined) {
@@ -872,7 +872,7 @@ const userIntroduceInfo = ref<UserIntroduceInfo>({
 const userIdToUserIntroduceInfo = () => {
   const config = {
     ...API_BASIC_INFO.userIdToUserIntroduceInfo,
-    data: [pageUserId],
+    data: [pageUserId.value],
   };
   seenAxios<R<Record<number, UserIntroduceInfo>>>(config).then((res) => {
     if (res.data.data[pageUserId.value] === undefined) {

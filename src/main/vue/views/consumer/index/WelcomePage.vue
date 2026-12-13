@@ -17,7 +17,8 @@
                 transform: translate(-50%, -50%);
                 z-index: 10;"
                 class="seen-logo-name" :style="{filter: `blur(${Math.max(20 - data.remainTime.total / 100, 0)}px)`}">
-                <van-col span="24">转觅</van-col>
+                <van-col span="24"><img :src="data.logoUrl"
+                          :height="40" :width="40"/></van-col>
                 <van-col span="24">SEEN</van-col>
                 <van-col span="24">
                   <van-count-down :time="data.remainTime.total"
@@ -42,6 +43,7 @@ import {SeenRouterUtils} from "../../../../ts/router";
 import loginService from "../../../../ts/service/cosumer/sys/login";
 import {envService} from "../../../../ts/config/sys/env";
 import {PathEnum} from "../../../../ts/router";
+import logoUrl from "/icon/favicon.svg?url"
 import type {
   CountDownCurrentTime,
 } from 'vant';
@@ -51,7 +53,8 @@ const router = useRouter();
 const data = reactive<{
     time: number,
     remainTime: CountDownCurrentTime,
-    welcomeUrl: string
+    welcomeUrl: string,
+    logoUrl: string
 }>({
     time: 3000,
     remainTime: {
@@ -62,7 +65,8 @@ const data = reactive<{
         seconds: 3,
         milliseconds: 3000
     },
-    welcomeUrl: envService.imageUrl + "welcome.jpeg"
+    welcomeUrl: envService.imageUrl + "welcome.svg",
+    logoUrl: logoUrl
 })
 
 

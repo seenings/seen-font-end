@@ -13,15 +13,10 @@
         <van-col span="24" style="text-align: center">
           <van-image
             fit="cover"
-            height="5rem"
             alt="welcome"
-            :src="welcomeImg"
-            width="5rem"
+            :src="logoSeenSvg"
           />
         </van-col>
-      </van-row>
-      <van-row>
-        <van-col span="24" style="text-align: center">转觅</van-col>
       </van-row>
       <van-row>
         <van-col span="24" style="text-align: center"
@@ -53,7 +48,7 @@ import {ref} from "vue";
 import GoBack from "../../../components/GoBack.vue";
 import {envService} from "../../../../ts/config/sys/env";
 
-import welcomeImg from "/img/welcome.jpeg?url";
+import logoSeenSvg from "/icon/logo-seen.svg?url";
 
 import packageConfig from "../../../../../../package.json"
 

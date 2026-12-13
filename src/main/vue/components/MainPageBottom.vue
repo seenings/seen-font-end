@@ -7,7 +7,7 @@
         <van-tabbar-item title="聊天" name="聊天">
           <span>聊天</span>
           <template #icon>
-            <img src="/img/icons/icon-head.png" alt="聊天" />
+            <img src="/icon/icon-head.svg?url" alt="聊天" />
           </template>
         </van-tabbar-item>
         <van-tabbar-item icon="setting-o" name="设置">设置</van-tabbar-item>
