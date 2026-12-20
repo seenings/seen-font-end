@@ -11,11 +11,71 @@
     --seen-font-big: 2rem;
 }
 
+/**
+ * ===== APP 化全局样式 =====
+ * 目标：整页不跟随手机浏览器地址栏/手势上下晃动，由页面内部区域滚动。
+ */
+
+/* 1. 根节点锁定：禁止整页滚动与橡皮筋回弹 */
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden; /* 整页不滚动 */
+    overscroll-behavior: none; /* 禁止 iOS/Android 的拉动回弹与滚动链 */
+    -webkit-text-size-adjust: 100%; /* 禁止 iOS 横屏自动放大字体 */
+}
+
+/* 2. 固定 body：iOS 地址栏收缩不再带动页面布局（经典防抖方案） */
+body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    touch-action: manipulation; /* 禁用双击缩放，消除 300ms 点击延迟 */
+    -webkit-tap-highlight-color: transparent; /* 去掉点击灰块 */
+    user-select: none; /* 全局禁止选中，接近原生 App 手感 */
+    -webkit-user-select: none;
+    background-color: var(--seen-white-color);
+    color: var(--seen-text-color);
+}
+
+/* 3. 应用外壳：占满整个视口，纵向弹性布局 */
 #app {
+    height: 100vh; /* 旧设备回退 */
+    height: 100dvh; /* 动态视口高度，跟随真实可用区域 */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    text-align: left;
     font-weight: normal;
     font-size: 1rem;
-    padding: 0.5rem;
-    text-align: center;
+    background-color: var(--seen-white-color);
+}
+
+/* 4. 页面滚动容器：只有它滚动，滚动不向外传递 */
+.seen-page {
+    flex: 1;
+    min-height: 0; /* 允许 flex 子项收缩，否则内容会撑破容器 */
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch; /* iOS 惯性滚动 */
+    padding-bottom: env(safe-area-inset-bottom); /* 底部安全区 */
+}
+
+/* 5. 自带固定底栏的页面：不滚动，内部自行分配高度 */
+.seen-page--fixed {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 6. 允许长按复制的文本区域例外 */
+.seen-page :where(input, textarea, [contenteditable]) {
+    user-select: text;
+    -webkit-user-select: text;
 }
 
 /**
@@ -123,4 +183,60 @@
 
 .seen-font-bolder-weight {
     font-weight: bolder
+}
+
+/* ===== 聊天消息加载态 ===== */
+/* 加载占位气泡：与正常气泡同形状，内含三个跳动的点；用于区分「加载慢」与「无法识别」 */
+.seen-msg-loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 44px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 7px;
+}
+
+/* 单个跳动点 */
+.seen-msg-loading__dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: var(--seen-white-color);
+    opacity: 0.5;
+    animation: seen-msg-dot 1s infinite ease-in-out;
+}
+
+/* 依次错开动画时间，形成省略号跳动效果 */
+.seen-msg-loading__dot:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.seen-msg-loading__dot:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes seen-msg-dot {
+    0%, 80%, 100% {
+        opacity: 0.35;
+        transform: translateY(0);
+    }
+    40% {
+        opacity: 1;
+        transform: translateY(-2px);
+    }
+}
+
+/* 加载失败提示：偏弱化的灰字，与「无法识别」区分 */
+.seen-msg-failed {
+    font-size: 0.85rem;
+    color: #9a9a9a;
+}
+
+/* 无法识别的消息类型提示 */
+.seen-msg-unknown {
+    font-size: 0.85rem;
+    color: #c07a7a;
 }

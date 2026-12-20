@@ -1,6 +1,6 @@
 {
   "name": "seen-font-end",
-  "version": "0.1.108",
+  "version": "0.1.109",
   "type": "module",
   "author": {
     "name": "songchi tech ltd.",
@@ -16,18 +16,16 @@
     "install": "npm install -D vitest"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.1.1",
-    "@vitejs/plugin-vue-jsx": "^5.1.7",
-    "@vue/test-utils": "^2.6.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vitejs/plugin-vue-jsx": "^5.1.8",
     "@vue/tsconfig": "^0.9.1",
     "@vueuse/core": "^15.1.0",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
-    "enum-plus": "^3.4.2",
-    "pinia": "^4.1.0",
+    "enum-plus": "^3.4.3",
     "vant": "^4.10.2",
     "vite-plugin-pages": "^0.33.3",
     "vitest": "^5.1.2",
-    "vue-router": "^5.7.1"
+    "vue-router": "^5.7.6"
   }
 }

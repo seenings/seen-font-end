@@ -4,7 +4,6 @@ export const PathEnum = Enum({
     Login: "consumer/LoginPage",
     BasicInfo: "consumer/BasicInfo",
     MainSwipe: "consumer/first/MainSwipe",
-    TestPage: "TestPage",
     SendUserInfo: "consumer/friend/SendUserInfo",
     RecUserInfo: "consumer/friend/RecUserInfo",
     ChatList: "consumer/first/ChatList",

@@ -1,4 +1,3 @@
-import { createPinia } from "pinia";
 import Vant from "vant";
 import "vant/lib/index.css";
 import { createApp } from "vue";
@@ -10,5 +9,4 @@ const app = createApp(App);
 app.use(router);
 app.use(Vant);
 
-app.use(createPinia());
 app.mount("#app");

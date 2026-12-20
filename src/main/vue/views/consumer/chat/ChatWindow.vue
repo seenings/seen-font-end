@@ -5,10 +5,24 @@
           :title="toName"
           left-arrow
           left-text="返回"
-          right-text="信息"
           @click-left="onClickLeft"
-          @click-right="onClickRight"
       >
+        <!-- 右侧入口：对话解读 + 信息，点击解读不改变原有聊天交互 -->
+        <template #right>
+          <div class="chat-nav-right">
+            <!-- 仅在设置中开启解读功能后显示入口 -->
+            <span
+                v-if="interpretEnabled"
+                class="chat-nav-action chat-nav-action--interpret"
+                @click="onClickInterpret"
+            >
+              <span>解读</span>
+              <!-- 自动解读已就绪且尚未查看时显示小红点 -->
+              <i v-if="interpretUnread" class="chat-nav-dot"/>
+            </span>
+            <span class="chat-nav-action" @click="onClickRight">信息</span>
+          </div>
+        </template>
       </van-nav-bar>
     </van-col>
   </van-row>
@@ -30,7 +44,7 @@
       <!--倒序-->
       <van-row
           v-for="(localChatMessage, index) in sortLocalChatMessages"
-          :key="index"
+          :key="localChatMessage.remoteId ?? `local-${index}`"
           gutter="2"
       >
         <van-col :span="24">
@@ -42,8 +56,19 @@
             <van-col :span="8" style="opacity: 0">空白列</van-col>
           </van-row>
           <van-row title="消息行">
+            <!-- 元数据尚未取回：只显示占位，不预判左右与内容，避免闪一下「无法识别」 -->
+            <template v-if="isMetadataPending(localChatMessage)">
+              <van-col span="4" style="opacity: 0">空白列</van-col>
+              <van-col span="1" style="opacity: 0">空白列</van-col>
+              <van-col span="15" style="text-align: left">
+                <span class="seen-msg-loading seen-back-info-color">
+                  <i class="seen-msg-loading__dot"/><i class="seen-msg-loading__dot"/><i class="seen-msg-loading__dot"/>
+                </span>
+              </van-col>
+              <van-col span="4" style="opacity: 0">空白列</van-col>
+            </template>
             <template
-                v-if="
+                v-else-if="
                 localChatMessage.remoteId === null
                   ? true
                   : remoteIdToSelfMap[localChatMessage.remoteId]
@@ -53,6 +78,8 @@
                   v-model:voice-file="localChatMessage.file"
                   :content-type="localChatMessage.contentType"
                   :is-sending="isSending(localChatMessage)"
+                  :load-failed="localChatMessage.loadFailed === true"
+                  :loading="localChatMessage.loading === true"
                   :photo="{ url: getPhotoUrl(localChatMessage) }"
                   :self-image-url="
                   selfPhotoId
@@ -69,7 +96,10 @@
             <template v-else>
               <seen-other-receiver-comp
                   v-model:voice-file=" localChatMessage.file"
-                  :content-type="localChatMessage.contentType" :other-image-url="
+                  :content-type="localChatMessage.contentType"
+                  :load-failed="localChatMessage.loadFailed === true"
+                  :loading="localChatMessage.loading === true"
+                  :other-image-url="
                   toPhotoId
                     ? PhotoUtil.firstImageUrl(
                         photoIdToPhotoContentMap[toPhotoId]
@@ -142,18 +172,35 @@
       </van-button>
     </van-col>
   </van-row>
+
+  <!-- 对话解读弹层：展示最近文字对话的古文解读，加载与结果状态由聊天窗口统一管理 -->
+  <chat-interpret-popup
+      v-model:show="showInterpret"
+      :error-message="interpretErrorMessage"
+      :lines="recentDialogueLines"
+      :loading="interpretLoading"
+      :result="interpretResult"
+      @reload="onReloadInterpret"
+  />
 </template>
 
 <script lang="ts" setup>
 import {computed, nextTick, onMounted, onUnmounted, toRaw, type Ref, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {useNow} from "@vueuse/core";
 import {type UploaderFileListItem} from "vant";
 import {showDialog, showNotify, showToast} from "vant";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 import SeenOtherReceiverComp from "../../../components/SeenOtherReceiverComp.vue";
+import ChatInterpretPopup from "../../../components/ChatInterpretPopup.vue";
+import type {ChatDialogueLine} from "../../../../ts/model/consumer/chat/chat-interpret.ts";
+import {isInterpretEnabled} from "../../../../ts/service/consumer/chat/interpret-setting.ts";
+import {
+  buildDialogueKey,
+  useChatInterpret,
+} from "../../../../ts/service/consumer/chat/use-chat-interpret.ts";
 import {API_BASIC_INFO} from "../../../../ts/http/basic-info-service-api.ts";
 import {API_CHAT} from "../../../../ts/http/chat-service-api.ts";
 import {API_PHOTO} from "../../../../ts/http/photo-service-api.ts";
@@ -178,7 +225,7 @@ import PhotoUtil from "../../../../ts/util/consumer/photo/photo-util.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
 
-const {height} = useWindowSize();
+const {height} = useViewportSize();
 const route = useRoute();
 
 const pageUserId = Number(route.query.pageUserId);
@@ -239,6 +286,18 @@ const remoteIdToSelfMap = computed(() => {
   });
   return data;
 });
+/**
+ * 消息元数据是否尚未取回：占位消息只带 remoteId，类型与内容都还没到。
+ * 此时只显示加载占位，不能提前按左右或「无法识别」渲染。
+ */
+const isMetadataPending = (localChatMessage: LocalChatMessage): boolean => {
+  // 本地乐观消息（remoteId 为 null）本身带有完整内容，不属于元数据加载中
+  if (localChatMessage.remoteId === null) {
+    return false;
+  }
+  // 还没有对应的远端消息元数据即视为加载中
+  return !historyIdToRemoteChatMessageMap.value[localChatMessage.remoteId];
+};
 const getSendTime = (localChatMessage: LocalChatMessage): string => {
   return DateUtil.fromNowByMinute(localChatMessage.sendTime);
 };
@@ -549,17 +608,38 @@ const updateLocalChatMessageByRemoteId = (
   });
 };
 /**
+ * 把远端消息ID统一归一化为数字。
+ * SSE 推送的 event.data 是字符串（如 "123"），历史接口返回的是数字（如 123），
+ * 若不做归一化，同一个消息会被 Set / === 判定为两条不同的消息而重复显示。
+ * @param raw 原始ID（数字或字符串）
+ * @return 合法的正整数ID，非法值返回 null
+ */
+const normalizeRemoteId = (raw: unknown): number | null => {
+  // 数字直接使用，字符串先转数字
+  const value = typeof raw === "number" ? raw : Number(String(raw ?? "").trim());
+  // 过滤 NaN、空串、0 与负数
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+/**
  * 本地聊天记录按 remoteId 去重。
  * 同一个远端消息可能经由「历史列表查询」「SSE 实时推送」两条路径进入，
- * 不去重会出现两条内容/头像/时间完全相同的消息。
+ * 且两条路径的 ID 类型可能不同（数字/字符串），不归一化去重会出现两条
+ * 内容/头像/时间完全相同的消息。
  * remoteId 为 null 的是尚未落库的乐观消息，必须保留（用引用隔离）。
  */
 const dedupeLocalChatMessages = () => {
+  // 记录已经出现过的归一化ID
   const seen = new Set<number>();
   localChatMessages.value = localChatMessages.value.filter((item) => {
+    // 乐观消息必须保留
     if (item.remoteId === null) return true;
-    if (seen.has(item.remoteId)) return false;
-    seen.add(item.remoteId);
+    // 归一化；非法ID不参与去重，避免误删
+    const normalizedId = normalizeRemoteId(item.remoteId);
+    if (normalizedId === null) return true;
+    // 已出现过则丢弃重复项
+    if (seen.has(normalizedId)) return false;
+    seen.add(normalizedId);
     return true;
   });
 };
@@ -593,31 +673,62 @@ const finalizeOptimisticMessage = (
 };
 
 /**
+ * 把指定远端消息标记为加载失败：用于元数据缺失或请求失败，
+ * 避免占位消息永远停留在加载态，也避免误显示为「无法识别的消息类型」。
+ * @param remoteId 远端消息ID
+ */
+const markMetadataLoadFailed = (remoteId: number) => {
+  // 只处理仍处于加载中的消息，已成功渲染的不受影响
+  const target = localChatMessages.value.find((item) => item.remoteId === remoteId);
+  if (!target || !target.loading) {
+    return;
+  }
+  // 结束加载并标记失败，由组件显示「消息加载失败」
+  target.loading = false;
+  target.loadFailed = true;
+};
+/**
  * 更新ID对应列表
  * @param historyIds  聊天记录ID作为数据
+ * @param fromNewMessage 是否来自 SSE 实时推送的新消息（用于触发自动解读）
  */
-const updateLocalIdToHistoryIdMap = (historyIds: number[]) => {
-  // 入口先去重，避免历史查询与 SSE 推送带回相同 ID 时重复 push
+const updateLocalIdToHistoryIdMap = (rawHistoryIds: Array<number | string>, fromNewMessage = false) => {
+  // 入口先去重，避免历史查询与 SSE 推送带回相同 ID 时重复显示
   dedupeLocalChatMessages();
+  // 归一化为数字并去重、过滤非法ID，保证与列表中的 remoteId 类型一致
+  const historyIds: number[] = Array.from(
+      new Set(
+          rawHistoryIds
+              .map((rawId) => normalizeRemoteId(rawId))
+              .filter((id): id is number => id !== null)
+      )
+  );
   const existingRemoteIds = new Set(
       localChatMessages.value
-          .map((item) => item.remoteId)
+          .map((item) => normalizeRemoteId(item.remoteId))
           .filter((id): id is number => id !== null)
   );
-  for (let i = 0; i < historyIds.length; i++) {
-    let remoteId = historyIds[i];
+  // 记录本次真正新增的ID，用于只对新增消息触发自动解读
+  const addedRemoteIds = new Set<number>();
+  historyIds.forEach((remoteId) => {
     // 已存在的 ID 直接跳过，不再重复填充
-    if (remoteId && !existingRemoteIds.has(remoteId)) {
+    if (!existingRemoteIds.has(remoteId)) {
       existingRemoteIds.add(remoteId);
-      //先填充空白，后续获取远端数据后填充
+      addedRemoteIds.add(remoteId);
+      //先填充空白，后续获取远端数据后填充；loading 标记避免被误判成「无法识别的消息」
       localChatMessages.value.push({
         remoteId: remoteId,
         contentType: ContentType.NONE,
         text: "",
         file: null,
         sendTime: new Date(),
+        loading: true,
+        loadFailed: false,
       });
     }
+  });
+  if (historyIds.length === 0) {
+    return;
   }
   nextTick(() => {
     onChatRecordListEndChange();
@@ -627,13 +738,20 @@ const updateLocalIdToHistoryIdMap = (historyIds: number[]) => {
       let remoteId = n;
       const remoteChatMessage = res[remoteId];
       if (remoteChatMessage) {
+        // 已知类型还需要单独下载内容（文本、语音、图片），下载期间保持加载态
+        const contentType: ContentTypeValue = remoteChatMessage.contentTypeId;
+        const needFetchContent = contentType === ContentType.TEXT
+            || contentType === ContentType.VOICE
+            || contentType === ContentType.IMAGE;
         // 更新本地聊天记录
         let localChatMessage: LocalChatMessage = {
           remoteId: remoteId,
-          contentType: remoteChatMessage.contentTypeId,
+          contentType: contentType,
           text: "",
           file: null,
           sendTime: new Date(remoteChatMessage.sendTime),
+          loading: needFetchContent,
+          loadFailed: false,
         };
         updateLocalChatMessageByRemoteId(localChatMessage);
         switch (localChatMessage.contentType) {
@@ -641,8 +759,22 @@ const updateLocalIdToHistoryIdMap = (historyIds: number[]) => {
             let textId = remoteChatMessage.contentId;
             textIdToChatText([textId]).then((res) => {
               // 更新本地聊天记录
-              if (res[textId])
+              if (res[textId]) {
                 localChatMessage.text = res[textId];
+              } else {
+                // 接口成功但没有内容：按加载失败处理，与无法识别区分
+                localChatMessage.loadFailed = true;
+              }
+              localChatMessage.loading = false;
+              updateLocalChatMessageByRemoteId(localChatMessage);
+              // 仅本次真正新增的实时文字消息才触发自动解读，回放的历史消息不重复解读
+              if (fromNewMessage && addedRemoteIds.has(remoteId)) {
+                scheduleAutoInterpret();
+              }
+            }).catch(() => {
+              // 拉取文本失败：结束加载并提示加载失败
+              localChatMessage.loading = false;
+              localChatMessage.loadFailed = true;
               updateLocalChatMessageByRemoteId(localChatMessage);
             });
             break;
@@ -650,33 +782,65 @@ const updateLocalIdToHistoryIdMap = (historyIds: number[]) => {
             let voiceId = remoteChatMessage.contentId;
             voiceIdToVoice([voiceId]).then((res) => {
               let url = res[voiceId];
-              if (url) {
-                fetch(new URL(url))
-                    .then((response) => response.blob()) // 返回Blob对象表示文件内容
-                    .then((blob) => {
-                      // 创建File对象并指定文件名
-                      // 更新本地聊天记录
-                      localChatMessage.file = new File([blob], "filename.txt");
-                      updateLocalChatMessageByRemoteId(localChatMessage);
-                    });
+              if (!url) {
+                // 没有取到语音地址：按加载失败处理
+                localChatMessage.loading = false;
+                localChatMessage.loadFailed = true;
+                updateLocalChatMessageByRemoteId(localChatMessage);
+                return;
               }
+              fetch(new URL(url))
+                  .then((response) => response.blob()) // 返回Blob对象表示文件内容
+                  .then((blob) => {
+                    // 创建File对象并指定文件名
+                    // 更新本地聊天记录
+                    localChatMessage.file = new File([blob], "filename.txt");
+                    localChatMessage.loading = false;
+                    updateLocalChatMessageByRemoteId(localChatMessage);
+                  })
+                  .catch(() => {
+                    // 语音文件下载失败
+                    localChatMessage.loading = false;
+                    localChatMessage.loadFailed = true;
+                    updateLocalChatMessageByRemoteId(localChatMessage);
+                  });
+            }).catch(() => {
+              // 语音地址查询失败
+              localChatMessage.loading = false;
+              localChatMessage.loadFailed = true;
+              updateLocalChatMessageByRemoteId(localChatMessage);
             });
             break;
           case ContentType.IMAGE:
             let photoUrl = photoService.photoIdToPhotoUrl(remoteChatMessage.contentId);
             // 更新本地聊天记录
             fetch(photoUrl).then((res: Response) => {
-              res.blob().then((blob) => {
-                localChatMessage.file = new File([blob], 'image');
-                updateLocalChatMessageByRemoteId(localChatMessage);
-              })
-            })
+              return res.blob();
+            }).then((blob) => {
+              localChatMessage.file = new File([blob], 'image');
+              localChatMessage.loading = false;
+              updateLocalChatMessageByRemoteId(localChatMessage);
+            }).catch(() => {
+              // 图片下载失败
+              localChatMessage.loading = false;
+              localChatMessage.loadFailed = true;
+              updateLocalChatMessageByRemoteId(localChatMessage);
+            });
             break;
           default:
+            // 未知类型（含暂未支持的视频等）：元数据已到即可结束加载，由组件显示无法识别
+            localChatMessage.loading = false;
+            updateLocalChatMessageByRemoteId(localChatMessage);
             break;
         }
+      } else {
+        // 接口没有返回这条消息的元数据：标记加载失败
+        markMetadataLoadFailed(remoteId);
       }
     });
+  }).catch(() => {
+    // 元数据请求整体失败：所有占位消息都标记为加载失败
+    historyIds.forEach((remoteId) => markMetadataLoadFailed(remoteId));
   });
 };
 /**
@@ -722,6 +886,8 @@ const onSendClick = () => {
     sendTime: new Date(),
   };
   localChatMessages.value.push(localChatMessage);
+  // 自己新发出的文字消息同样视为新消息：开启解读时自动解读最新对话
+  scheduleAutoInterpret();
   nextTick(() => {
     onChatRecordListEndChange();
   });
@@ -801,6 +967,150 @@ const onClickRight = () => {
     pageUserId: pageUserId,
   });
 };
+
+// ===== 对话解读 =====
+// 解读弹层是否显示
+const showInterpret = ref(false);
+// 解读功能是否已开启（设置页开关 + 已同意隐私协议，默认关闭）
+const interpretEnabled = ref<boolean>(isInterpretEnabled());
+// 自动解读已就绪但用户尚未查看时的小红点标记
+const interpretUnread = ref(false);
+// 自动解读防抖定时器：短时间连续到达多条消息时合并为一次请求
+let autoInterpretTimer: ReturnType<typeof setTimeout> | null = null;
+// 统一管理解读加载态、错误与结果缓存，自动解读与弹层共用
+const {
+  loading: interpretLoading,
+  errorMessage: interpretErrorMessage,
+  result: interpretResult,
+  lastKey: interpretLastKey,
+  interpret: requestInterpret,
+} = useChatInterpret();
+// 每次最多解读的最近文字对话条数：只解读最近的对话，不提交整段历史
+const INTERPRET_RECENT_LINES = 12;
+
+/**
+ * 判断消息是否由本人发送（与消息行模板的判断逻辑保持一致）。
+ *
+ * @param localChatMessage 本地消息
+ * @return true 表示本人发送
+ */
+const isSelfMessage = (localChatMessage: LocalChatMessage): boolean => {
+  // 未落库的乐观消息都是本人刚发出的
+  if (localChatMessage.remoteId === null) {
+    return true;
+  }
+  // 已落库消息按发送人映射判断
+  return !!remoteIdToSelfMap.value[localChatMessage.remoteId];
+};
+
+/**
+ * 最近一段文字对话：按时间升序取最后若干条非空文字消息。
+ */
+const recentDialogueLines = computed<ChatDialogueLine[]>(() => {
+  return sortLocalChatMessages.value
+      .filter((localChatMessage) => localChatMessage.contentType === ContentType.TEXT)
+      .map((localChatMessage) => ({
+        speaker: isSelfMessage(localChatMessage) ? "我" : "对方",
+        content: (localChatMessage.text || "").trim(),
+      }))
+      .filter((line) => line.content.length > 0)
+      .slice(-INTERPRET_RECENT_LINES);
+});
+
+/**
+ * 立即请求解读当前最近对话。
+ *
+ * @param force true 表示忽略缓存强制重新解读
+ */
+const runInterpret = (force: boolean) => {
+  // 没有文字对话时不请求
+  if (recentDialogueLines.value.length === 0) {
+    return;
+  }
+  // 交给统一状态发起请求（内部带缓存复用与并发去重）
+  requestInterpret(recentDialogueLines.value, force);
+};
+
+/**
+ * 新消息到达后自动解读：仅在功能开启且已同意协议时生效，短延迟合并连续消息。
+ */
+const scheduleAutoInterpret = () => {
+  // 功能未开启（或未同意协议）时不自动解读
+  if (!interpretEnabled.value) {
+    return;
+  }
+  // 清除上一次尚未触发的定时器，实现防抖
+  if (autoInterpretTimer !== null) {
+    clearTimeout(autoInterpretTimer);
+  }
+  // 稍作等待，让同一批连续到达的消息合并成一次解读
+  autoInterpretTimer = setTimeout(() => {
+    // 触发后清空定时器引用
+    autoInterpretTimer = null;
+    // 定时器触发时再次确认功能仍处于开启状态
+    if (!interpretEnabled.value) {
+      return;
+    }
+    // 背景发起解读，不打断聊天交互
+    runInterpret(false);
+  }, 300);
+};
+
+/**
+ * 自动解读成功后，若弹层未打开则标记小红点提示可查看。
+ */
+watch(interpretResult, (value) => {
+  // 没有结果时无需处理
+  if (!value) {
+    return;
+  }
+  // 弹层打开时用户已直接看到结果，不显示红点
+  if (showInterpret.value) {
+    interpretUnread.value = false;
+    return;
+  }
+  // 仅当结果对应当前最新对话时标记未读，避免旧结果误提示
+  interpretUnread.value = interpretLastKey.value === buildDialogueKey(recentDialogueLines.value);
+});
+
+/**
+ * 点击导航栏「解读」：打开底部弹层并确保当前对话已有解读结果。
+ * 只切换弹层显示状态，不改动消息列表、输入框内容与 SSE 连接。
+ */
+const onClickInterpret = () => {
+  // 功能关闭（例如在设置中被关闭）时提示去设置开启
+  if (!interpretEnabled.value) {
+    showToast("请先在设置中开启对话古文解读");
+    return;
+  }
+  // 最近没有文字对话时给出提示，不打开弹层
+  if (recentDialogueLines.value.length === 0) {
+    showToast("最近没有可解读的文字对话");
+    return;
+  }
+  // 先收起输入法，避免键盘遮挡底部弹层
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  // 查看后清除未读红点
+  interpretUnread.value = false;
+  // 打开弹层：已有自动解读结果则直接展示，没有则复用缓存逻辑发起请求
+  showInterpret.value = true;
+  runInterpret(false);
+};
+
+/**
+ * 弹层内点击「重新解读 / 重新尝试」：忽略缓存强制刷新。
+ */
+const onReloadInterpret = () => {
+  // 没有文字对话时给出提示
+  if (recentDialogueLines.value.length === 0) {
+    showToast("最近没有可解读的文字对话");
+    return;
+  }
+  // 强制重新请求解读
+  runInterpret(true);
+};
 const eventSourceByTwoChat = new EventSource(
     "/seen/sse-v1/chat/two-chat/receive" +
     "?" +
@@ -814,13 +1124,24 @@ eventSourceByTwoChat.onmessage = function (event) {
 // 组件卸载时关闭 SSE，避免反复进出聊天页累积多条连接导致消息重复推送
 onUnmounted(() => {
   eventSourceByTwoChat.close();
+  // 清理尚未触发的自动解读定时器，避免离开页面后继续请求
+  if (autoInterpretTimer !== null) {
+    clearTimeout(autoInterpretTimer);
+    autoInterpretTimer = null;
+  }
 });
 /**
  * 处理刚接收的新消息
- * @param newHistoryId  消息
+ * @param rawHistoryId SSE 推送的原始消息ID（EventSource 给出的是字符串）
  */
-const doMessage = (newHistoryId: number) => {
-  updateLocalIdToHistoryIdMap([newHistoryId]);
+const doMessage = (rawHistoryId: string) => {
+  // 归一化为数字，与历史接口返回的ID保持同一类型，避免同一消息被当成两条
+  const newHistoryId = normalizeRemoteId(rawHistoryId);
+  if (newHistoryId === null) {
+    return;
+  }
+  // 来自 SSE 的新消息标记为实时消息，文字内容取回后自动触发解读
+  updateLocalIdToHistoryIdMap([newHistoryId], true);
 };
 const loadImage = () => {
   nextTick(() => {
@@ -836,5 +1157,45 @@ onMounted(() => {
 <style>
 .van-uploader__wrapper {
   display: block;
+}
+
+/* 导航栏右侧入口组：解读 + 信息 */
+.chat-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+/* 单个入口：颜色与 Vant 导航栏文字一致，并加大点击热区 */
+.chat-nav-action {
+  padding: 6px 2px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--van-nav-bar-text-color, #1989fa);
+  cursor: pointer;
+}
+
+/* 解读入口：相对定位用于悬挂未读小红点 */
+.chat-nav-action--interpret {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 自动解读就绪未读小红点 */
+.chat-nav-dot {
+  position: absolute;
+  top: 2px;
+  right: -5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ee0a24;
+}
+
+/* 点击反馈 */
+.chat-nav-action:active {
+  opacity: 0.6;
 }
 </style>

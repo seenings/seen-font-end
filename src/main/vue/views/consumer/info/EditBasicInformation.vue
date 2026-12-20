@@ -586,7 +586,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {showToast} from "vant";
 import {onMounted, reactive, ref} from "vue";
 import {useRouter} from "vue-router";
@@ -612,7 +612,7 @@ const title = "编辑基础资料";
 document.title = title;
 const router = useRouter();
 
-const {width} = useWindowSize();
+const {width} = useViewportSize();
 const editBasicInformationRef = ref<Element>();
 const onClickSave = () => {
   save();

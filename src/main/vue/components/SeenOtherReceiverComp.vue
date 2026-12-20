@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../ts/util/consumer/viewport-size.ts";
 import {showImagePreview} from "vant";
-import {onMounted, reactive, ref, watch} from "vue";
+import {computed, onMounted, reactive, ref, watch} from "vue";
 import {ContentType, type ContentTypeValue} from "../../ts/model/consumer/chat/chat.ts";
 import PhotoUtil from "../../ts/util/consumer/photo/photo-util.ts";
 
-const {width} = useWindowSize();
+const {width} = useViewportSize();
 const fontHeight = ref(22.5);
 const photoWidth = ref(((width.value - 16) * 4) / 24);
 const photoChatWidth = ref(((((width.value - 16) * 15) / 24) * 20) / 24);
@@ -19,9 +19,46 @@ export interface Props {
   text?: {
     content: string;
   };
+  /**
+   * 是否仍在加载：消息内容尚未取回时为 true，显示加载占位而非「无法识别」
+   */
+  loading?: boolean;
+  /**
+   * 是否加载失败：类型已知但内容取回失败时为 true
+   */
+  loadFailed?: boolean;
 }
 
 const props = defineProps<Readonly<Props>>();
+
+/**
+ * 将「加载中 / 加载失败 / 无法识别 / 各消息类型」收敛成一个视图状态，
+ * 确保只有真正不支持的消息类型才会显示「无法识别的消息类型」。
+ */
+const viewState = computed<"loading" | "failed" | "unknown" | "text" | "image" | "voice">(() => {
+  // 加载中优先：远端元数据或内容未到，先显示占位
+  if (props.loading) {
+    return "loading";
+  }
+  // 已明确失败：与无法识别区分开
+  if (props.loadFailed) {
+    return "failed";
+  }
+  // 文本消息：有文本载荷即可渲染
+  if (props.contentType === ContentType.TEXT) {
+    return props.text ? "text" : "failed";
+  }
+  // 图片消息：需要拿到可用的图片地址
+  if (props.contentType === ContentType.IMAGE) {
+    return props.photo && props.photo.url ? "image" : "failed";
+  }
+  // 语音消息：需要拿到语音文件
+  if (props.contentType === ContentType.VOICE) {
+    return voiceFile.value != null ? "voice" : "failed";
+  }
+  // 其余类型（含 VIDEO 等暂未支持的类型）才是真正的无法识别
+  return "unknown";
+});
 const emits = defineEmits<{
   (e: 'loadImage'): void
 }>();
@@ -127,14 +164,29 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
   </van-col>
   <van-col span="1" style="opacity: 0">空白列</van-col>
   <van-col span="15" style="text-align: left">
-    <van-row v-if="contentType === ContentType.IMAGE && photo">
+    <!-- 加载中：先显示占位气泡，避免误显示「无法识别的消息类型」 -->
+    <van-row v-if="viewState === 'loading'">
+      <van-col span="24" style="text-align: left">
+        <span class="seen-msg-loading seen-back-info-color">
+          <i class="seen-msg-loading__dot"/><i class="seen-msg-loading__dot"/><i class="seen-msg-loading__dot"/>
+        </span>
+      </van-col>
+    </van-row>
+    <!-- 加载失败：类型已知但内容取回失败 -->
+    <van-row v-else-if="viewState === 'failed'">
+      <van-col class="seen-back-access-color seen-msg-failed" span="24" style="text-align: left">
+        消息加载失败
+      </van-col>
+    </van-row>
+    <!-- 图片消息 -->
+    <van-row v-else-if="viewState === 'image' && photo">
       <van-col :span="24" style="text-align: left" @click="onPhotoView()">
         <van-image :src="photo.url" :width="photoChatWidth" alt="聊天照片" @load="loadImage"/>
       </van-col>
     </van-row>
-    <van-row v-else-if="contentType === ContentType.VOICE && voice">
+    <!-- 语音消息 -->
+    <van-row v-else-if="viewState === 'voice' && voice">
       <van-col
-          v-if="voice"
           :class="playing ? 'playing' : 'played'"
           :span="voiceSpan(4,voice.seconds,16)"
           :style="{
@@ -144,16 +196,16 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
           @click="play(voice)"
       >
         <van-icon name="volume"/>
-        {{ voice.seconds + '"' }}
+        {{ voice.seconds > 0 ? voice.seconds + '"' : '…' }}
       </van-col>
       <van-col
-          v-if="voice"
           :span="24 - voiceSpan(4,voice.seconds,16)"
           style="opacity: 0"
       >空白列
       </van-col>
     </van-row>
-    <van-row v-else-if="contentType === ContentType.TEXT && text">
+    <!-- 文本消息 -->
+    <van-row v-else-if="viewState === 'text' && text">
       <van-col
           :style="{
           padding: (photoWidth - fontHeight) / 2 + 'px 0',
@@ -169,8 +221,9 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
         </van-row>
       </van-col>
     </van-row>
-    <van-row v-else-if="text">
-      <van-col class="seen-back-access-color" span="24">
+    <!-- 真正无法识别的消息类型（如暂未支持的视频等） -->
+    <van-row v-else-if="viewState === 'unknown'">
+      <van-col class="seen-back-access-color seen-msg-unknown" span="24" style="text-align: left">
         无法识别的消息类型
       </van-col>
     </van-row>
