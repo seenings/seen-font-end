@@ -43,7 +43,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {ref} from "vue";
 import GoBack from "../../../components/GoBack.vue";
 import {envService} from "../../../../ts/config/sys/env";
@@ -56,7 +56,7 @@ const version = ref<string>(envService.getVersion());
 const startYear = 2021;
 const endYear = new Date().getFullYear();
 const copyright = ref<string>("Copyright ©️ " + startYear + "-" + endYear);
-const { height } = useWindowSize();
+const { height } = useViewportSize();
 
         const authorName: string = packageConfig.author.name;
 </script>

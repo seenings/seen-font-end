@@ -507,7 +507,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {computed, type Ref, ref, watch} from "vue";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 
@@ -605,7 +605,7 @@ const imagePreview = (images: string[], startPosition: number) => {
     closeable: true,
   });
 };
-const {width, height} = useWindowSize();
+const {width, height} = useViewportSize();
 const wideRate = ref(Math.min(width.value / 9, height.value / 16));
 const rate = ref(Math.min(width.value / 3, height.value / 4));
 const onClickBack = () => {

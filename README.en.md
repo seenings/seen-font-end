@@ -1,0 +1,98 @@
+# seen-font-end Frontend Project
+
+> **Produced by 池老师** — Mobile web frontend of the "转觅" (SEEN) social app: Vue 3 + TypeScript + Vite + Vant 4, delivered as a PWA so that adding it to the home screen gives a native-like full-screen app experience.
+
+[简体中文](README.md) | English
+
+> **Document convention**: This file and [README.md](README.md) are bilingual counterparts. Section numbers, paragraphs, table rows, and links correspond one-to-one; whenever either file is changed, the other must be updated in sync. This file is the project introduction only — for environment setup, development, build, and release commands see [HELP.md](HELP.md).
+
+## 1 Project Overview
+
+| Attribute | Content |
+|---|---|
+| Product | Mobile client of the "转觅" (SEEN) social app |
+| Coordinates | `seen-font-end` (also the npm package name) |
+| Current version | `0.1.108` (written into `package.json` from the `SEEN_VERSION` environment variable) |
+| Tech stack | Vue 3 + TypeScript + Vite + Vant 4 + Pinia + Vue Router + vite-plugin-pages |
+| Runtime form | Mobile browser H5 / PWA (`manifest.webmanifest`, `display: standalone`, `orientation: portrait`) |
+| Online address | <https://seenings.github.io/seen-font-end/> |
+| Companion project | Backend [seen-backend](../seen-backend/README.en.md) |
+| Author | 池老师 |
+
+## 2 Feature Modules
+
+Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes from the `src/main/vue/views` directory):
+
+| Directory | Pages | Description |
+|---|---|---|
+| `consumer/index` | WelcomePage / LoginPage / BasicInfo / PageNotFound | Welcome page, login page, basic info, 404 |
+| `consumer/first` | MainSwipe / ChatList / SettingPage | Home (swipe left/right through recommended users), chat list, settings (bottom three-tab navigation) |
+| `consumer/chat` | ChatWindow | Chat window supporting text / image / voice / video messages; the "Interpret" entry appears once enabled in Settings, and new messages automatically trigger classical-quotation interpretation of the recent dialogue; messages render in three states: loading placeholder / load failed / unrecognized; the `consumer/first` settings page hosts the interpretation switch and privacy agreement consent |
+| `consumer/introduce` | PersonIntroduce / EditPersonIntroduce / EditTag / EditUserPhoto | View and edit personal introduction, edit tags, edit photos |
+| `consumer/info` | EditBasicInformation | Edit basic profile |
+| `consumer/friend` | SendUserInfo / RecUserInfo | Send / receive friend information |
+| `consumer/sys` | AboutSeen / PrivacySecurity | About 转觅; Privacy & Security (two parallel Markdown agreement entries: the Privacy Protection Guide and the Dialogue Interpretation Privacy Agreement) |
+
+## 3 Project Structure
+
+| Path | Description |
+|---|---|
+| `src/main/ts/config` | Environment and API configuration (`config/sys/env`, `config/sys/ajax`) |
+| `src/main/ts/http` | Request wrapper (`seen-axios.ts` with shared interceptors) and API definitions |
+| `src/main/ts/model` | Data model enums and types (chat messages, friends, photos, schools, etc.) |
+| `src/main/ts/router` | Router instance, `PathEnum` path constants, `SeenRouterUtils` navigation helpers |
+| `src/main/ts/service` | Business service layer (login, photos, etc.) |
+| `src/main/ts/store` | Pinia stores |
+| `src/main/ts/util` | Utility helpers (including the viewport size hook `useViewportSize`) |
+| `src/main/vue/views` | Pages (directory = route) |
+| `src/main/vue/components` | Shared components (bottom tab bar, back button, uploaders, etc.) |
+| `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
+| `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
+| `test` | Standalone test pages (multi-photo upload, IndexedDB photo cache) |
+
+## 4 Key Design Decisions
+
+### 4.1 App-like Experience (PWA + Viewport Lock)
+
+1. `index.html` declares `viewport-fit=cover`, `theme-color`, `apple-mobile-web-app-*`, `manifest`, and `apple-touch-icon`, so the added-to-home-screen app runs full screen in standalone mode;
+2. The viewport is locked globally: `html/body` disallow page-level scrolling and bounce (`overflow: hidden` + `overscroll-behavior: none`), `body` uses `position: fixed` so the collapsing address bar no longer shifts the layout, and `#app` takes `100dvh` as its height;
+3. Page content goes into the `.seen-page` scroll container (`overscroll-behavior: contain`, so scrolling does not chain outward); pages with a fixed bottom bar use `.seen-page--fixed` and allocate their own height;
+4. `useViewportSize` replaces `useWindowSize`: it prefers `visualViewport`, ignores changes smaller than 120px as address-bar jitter, and only updates on large changes such as screen rotation or the soft keyboard.
+
+### 4.2 Routing and Requests
+
+1. Routes are generated automatically from directories, path constants live in `PathEnum`, and navigation always goes through `SeenRouterUtils.toPage`;
+2. All API requests go through `seenAxios`; the dev server listens on `8101` and proxies `/seen` to the backend at `http://[::1]:10082`.
+
+### 4.3 Dialogue Interpretation with Classical Quotations
+
+1. The feature is off by default and can be toggled in "设置 → 对话古文解读" (Settings → Dialogue Interpretation); turning it on requires reading and accepting the Dialogue Interpretation Privacy Agreement first (the Markdown source lives at `src/main/resources/chat-interpret-privacy-agreement.md` and is bundled with the frontend), and a new agreement version requires re-consent; on consent the client calls `POST /seen/rest-v1/chat/interpret/agreement/agree` to store the consent in the backend temporal table `user_agreement_consent` (`valid_from / valid_to` keeps the full history and supports time-travel queries), and on entering Settings the `agreed` endpoint reconciles the local state; both that agreement and the original Privacy Protection Guide (`src/main/resources/privacy-security.md`) sit side by side in "设置 → 隐私与安全" (Settings → Privacy & Security) for viewing anytime; when turned off the "解读" entry is hidden in the chat window and no interpretation is requested;
+2. Once enabled, newly arrived messages (text messages pushed over SSE or text messages you just sent) immediately trigger a background interpretation of the recent text dialogue, with debouncing to merge consecutive messages; results are cached per dialogue content, so the popup shows the latest result instantly when opened and refreshes automatically on new messages, while the "解读" nav entry shows a small unread dot when the popup is closed; the popup sits at the bottom (72% of the screen height, independently scrollable body) without touching the message list, input box, or SSE connection, and blurs the input first to dismiss the keyboard;
+3. Only the latest 12 non-empty text messages are submitted (chronological order, labelled "我 / 对方"); when the dialogue is unchanged the previous result is reused, while "重新解读" (Re-interpret) forces a refresh;
+4. The API is `POST /seen/rest-v1/chat/interpret/last-dialogue`; the backend calls Volcengine Ark DeepSeek-V4.1-Flash and requires real classical quotations with their chapter/passage sources (e.g. 《论语·学而》第一则), returning an overall reading plus each quotation, its source, plain translation, and underlying implication; the latest message is always included in the itemised interpretation (the backend validates this and retries once when missing); when the conversation is in English it switches to classical English literature (sources such as Hamlet, Act 3, Scene 1) and the result is in English;
+5. Model name and related settings come from backend environment variables `ARK_AI_*`; the frontend never touches the API key.
+
+### 4.4 Development Environment Conventions
+
+1. VSCode is recommended, with Volar and TypeScript Vue Plugin (Volar) installed and the legacy Vetur disabled;
+2. Volar can take over the TS service to speed up compilation: run `Extensions: Show Built-in Extensions` from the command palette → disable `TypeScript and JavaScript Language Features` (workspace) → `Developer: Reload Window`;
+3. TypeScript cannot recognize `.vue` files out of the box; type checking uses `vue-tsc` instead of plain `tsc`, and the editor relies on Volar for component types.
+
+## 5 Versioning and Release Conventions
+
+1. The version number is read from the local `.env.secret.txt` variable `SEEN_VERSION` and written into `package.json`;
+2. Node uses the version bundled with the IDE; see "Environment Prerequisites" in [HELP.md](HELP.md) for the exact path;
+3. GitHub Pages deployment is handled by `.github/workflows/github-pages.yml`; npm publishing is described in Section 5 of [HELP.md](HELP.md).
+
+## 6 Documentation Navigation
+
+| Document | Purpose |
+|---|---|
+| [README.md](README.md) | 项目介绍（简体中文） |
+| [README.en.md](README.en.md) | Project introduction (English, this file) |
+| [HELP.md](HELP.md) | Operations manual: environment prerequisites, local dev and build, version iteration, Git release, npm publish commands |
+| [Vite Configuration Reference](https://vitejs.dev/config/) | Official Vite configuration docs |
+
+---
+
+池老师出品

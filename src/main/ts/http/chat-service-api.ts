@@ -31,4 +31,25 @@ export const API_CHAT = {
     url: "/rest-v1/chat/chat-user/user-id-to-history-id",
     method: "post",
   },
+  /**
+   * 解读最近一段文字对话（后端调用大模型，引入古文并标明篇段出处）
+   */
+  interpretLastDialogue: {
+    url: "/seen/rest-v1/chat/interpret/last-dialogue",
+    method: "post",
+  },
+  /**
+   * 记录用户同意对话古文解读隐私保护协议（服务端时态表存储）
+   */
+  agreeInterpretAgreement: {
+    url: "/seen/rest-v1/chat/interpret/agreement/agree",
+    method: "post",
+  },
+  /**
+   * 查询用户当前是否已同意指定版本的对话古文解读隐私保护协议
+   */
+  interpretAgreementAgreed: {
+    url: "/seen/rest-v1/chat/interpret/agreement/agreed",
+    method: "post",
+  },
 };

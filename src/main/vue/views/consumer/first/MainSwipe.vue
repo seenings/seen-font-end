@@ -104,7 +104,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {computed, onMounted, ref, watch} from "vue";
 import {useRouter} from "vue-router";
 import MainPageBottom from "../../../components/MainPageBottom.vue";
@@ -121,7 +121,7 @@ import {Education} from "../../../../ts/model/consumer/school/Education.ts";
 import {PathEnum} from "../../../../ts/router";
 
 const bottomActiveName = ref<string>("主页");
-const {width, height} = useWindowSize();
+const {width, height} = useViewportSize();
 const bigHeadHeight = computed(() => height.value - 240);
 const widthToHeightRate = ref<number>(
     Math.max(width.value / height.value, 9 / 16)

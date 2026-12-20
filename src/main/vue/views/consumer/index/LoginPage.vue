@@ -65,7 +65,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import type {AxiosResponse} from "axios";
 import {
   Button as VanButton,
@@ -88,7 +88,7 @@ import {StatusCode} from "../../../../ts/model/sys/api-result.ts";
 import {PathEnum, SeenRouterUtils} from "../../../../ts/router";
 import {envService} from "../../../../ts/config/sys/env";
 
-const {height} = useWindowSize();
+const {height} = useViewportSize();
 
 const router = useRouter();
 const countDown = ref();

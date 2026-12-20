@@ -72,6 +72,23 @@
             value=""
             @click="showPrivacySecurity"
         />
+        <!-- 对话古文解读开关：开启前需同意隐私协议，关闭后不再自动解读 -->
+        <van-cell
+            center
+            border
+            class="seen-left"
+            icon="chat-o"
+            :label="interpretEnabled ? '已开启：新消息到达后自动解读' : '已关闭：开启即同意解读隐私协议'"
+            title="对话古文解读"
+        >
+          <template #right-icon>
+            <van-switch
+                :model-value="interpretEnabled"
+                size="22"
+                @update:model-value="onInterpretSwitch"
+            />
+          </template>
+        </van-cell>
         <van-cell
             border
             class="seen-left"
@@ -113,6 +130,14 @@
   <van-dialog :show="qrShare" @confirm="qrShare=false" title="发送二维码图片给朋友">
     <div v-html="qrShareContent"></div>
   </van-dialog>
+  <!-- 解读隐私协议弹层：开启解读前要求同意 -->
+  <privacy-agreement-popup
+      v-model:show="showAgreement"
+      :confirm-loading="savingAgreement"
+      mode="consent"
+      title="对话古文解读隐私保护协议"
+      @agree="onAgreeInterpretAgreement"
+  />
 </template>
 <script lang="ts" setup>
 import {
@@ -142,6 +167,119 @@ import photoService from "../../../../ts/service/cosumer/photo/photo-service";
 import loginService from "../../../../ts/service/cosumer/sys/login";
 import PhotoUtil from "../../../../ts/util/consumer/photo/photo-util.ts";
 import {API_PHOTO} from "../../../../ts/http/photo-service-api.ts";
+import {API_CHAT} from "../../../../ts/http/chat-service-api.ts";
+import PrivacyAgreementPopup from "../../../components/PrivacyAgreementPopup.vue";
+import {
+  agreeInterpretAgreement,
+  clearInterpretAgreement,
+  hasAgreedInterpretAgreement,
+  INTERPRET_AGREEMENT_VERSION,
+  isInterpretEnabled,
+  setInterpretEnabled,
+} from "../../../../ts/service/consumer/chat/interpret-setting.ts";
+
+// 读取当前解读开关状态（默认关闭，需同意协议后开启）
+const interpretEnabled = ref<boolean>(isInterpretEnabled());
+// 协议弹层是否显示（仅用于开启前同意）
+const showAgreement = ref(false);
+// 是否正在提交协议同意记录到服务端
+const savingAgreement = ref(false);
+
+/**
+ * 切换对话古文解读开关。
+ * 关闭直接生效；开启时若未同意当前协议，先弹出协议待用户同意。
+ *
+ * @param value 目标开关状态
+ */
+const onInterpretSwitch = (value: boolean) => {
+  // 关闭：直接关闭功能并提示
+  if (!value) {
+    setInterpretEnabled(false);
+    interpretEnabled.value = false;
+    showToast("已关闭对话古文解读");
+    return;
+  }
+  // 已同意过当前版本协议：直接开启
+  if (hasAgreedInterpretAgreement()) {
+    setInterpretEnabled(true);
+    interpretEnabled.value = true;
+    showToast("已开启，新消息将自动解读");
+    return;
+  }
+  // 尚未同意协议：弹出协议弹层，同意前保持关闭
+  showAgreement.value = true;
+};
+
+/**
+ * 用户同意隐私协议：先写入服务端时态存储，成功后再记录本地同意并开启解读功能。
+ */
+const onAgreeInterpretAgreement = () => {
+  // 提交中禁止重复点击
+  if (savingAgreement.value) {
+    return;
+  }
+  // 进入提交态
+  savingAgreement.value = true;
+  // 调用后端保存同意记录
+  seenAxios<R<boolean>>({
+    ...API_CHAT.agreeInterpretAgreement,
+    data: {agreementVersion: INTERPRET_AGREEMENT_VERSION},
+  })
+      .then((res) => {
+        // 服务端保存成功才算同意完成
+        if (res.data && res.data.code === StatusCode.SUCCESS && res.data.data === true) {
+          // 记录当前协议版本的本地同意凭证
+          agreeInterpretAgreement();
+          // 打开解读开关
+          setInterpretEnabled(true);
+          interpretEnabled.value = true;
+          // 关闭协议弹层并提示
+          showAgreement.value = false;
+          showToast("已开启，新消息将自动解读");
+        } else {
+          // 保存失败：保持弹层与关闭状态，提示原因
+          showToast((res.data && res.data.msg) || "协议同意记录保存失败，请稍后重试");
+        }
+      })
+      .catch(() => {
+        // 网络异常：不开启功能，允许用户重试
+        showToast("协议同意记录保存失败，请检查网络后重试");
+      })
+      .finally(() => {
+        // 结束提交态
+        savingAgreement.value = false;
+      });
+};
+
+/**
+ * 从服务端同步当前用户的协议同意状态，以服务端记录为准修正本地缓存。
+ */
+const syncInterpretAgreementFromServer = () => {
+  // 查询当前版本协议是否已同意
+  seenAxios<R<boolean>>({
+    ...API_CHAT.interpretAgreementAgreed,
+    data: {agreementVersion: INTERPRET_AGREEMENT_VERSION},
+  })
+      .then((res) => {
+        // 只处理成功的查询结果
+        if (!res.data || res.data.code !== StatusCode.SUCCESS) {
+          return;
+        }
+        // 服务端已同意：补齐本地同意记录
+        if (res.data.data === true) {
+          if (!hasAgreedInterpretAgreement()) {
+            agreeInterpretAgreement();
+          }
+          return;
+        }
+        // 服务端未同意：清除本地同意记录并关闭开关，避免本地与服务端不一致
+        clearInterpretAgreement();
+        interpretEnabled.value = false;
+      })
+      .catch(() => {
+        // 网络异常时保留本地状态，不打断设置页使用
+      });
+};
 
 const bottomActiveName = ref<string>("设置");
 const router = useRouter();
@@ -287,6 +425,8 @@ const showPrivacySecurity = () => {
 
 onMounted(() => {
   loadUserInfo();
+  // 进入设置页时以服务端记录校准协议同意状态
+  syncInterpretAgreementFromServer();
 });
 </script>
 

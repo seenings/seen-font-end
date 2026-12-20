@@ -1,14 +1,50 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8"/>
-    <link rel="icon" type="image/svg+xml" href="/icon/favicon.svg"/>
+    <!-- 移动端视口：禁止用户缩放、覆盖刘海屏，保证布局稳定 -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+    <meta name="format-detection" content="telephone=no, email=no, address=no"/>
     <meta name="referrer" content="no-referrer"/>
-    <title>Vite App</title>
-    <meta
-            name="viewport"
-            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
-    />
+    <meta name="description" content="转觅 · 遇见对的人"/>
+    <title>转觅</title>
+
+    <!-- 主题色：状态栏 / 浏览器工具栏着色 -->
+    <meta name="theme-color" content="#437de8"/>
+
+    <!-- iOS：添加到主屏幕后以 App 方式全屏运行 -->
+    <meta name="apple-mobile-web-app-capable" content="yes"/>
+    <meta name="mobile-web-app-capable" content="yes"/>
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+    <meta name="apple-mobile-web-app-title" content="转觅"/>
+
+    <!-- 图标与 PWA 清单 -->
+    <link rel="icon" type="image/svg+xml" href="/icon/favicon.svg"/>
+    <link rel="apple-touch-icon" href="/icon/apple-touch-icon.png"/>
+    <link rel="manifest" href="/manifest.webmanifest"/>
+
+    <!-- 首屏防闪：在 JS/CSS 就绪前先锁定视口，避免页面上下跳动 -->
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden; /* 整页不滚动，杜绝橡皮筋回弹 */
+        }
+
+        body {
+            position: fixed; /* iOS 经典方案：固定 body，地址栏收起不再带动布局 */
+            inset: 0;
+            width: 100%;
+            background: #ffffff;
+        }
+
+        #app {
+            height: 100vh;
+            height: 100dvh;
+        }
+    </style>
 </head>
 <body>
 <div id="app"></div>

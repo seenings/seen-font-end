@@ -53,4 +53,14 @@ export interface LocalChatMessage {
      * 发送时间
      */
     sendTime: Date;
+    /**
+     * 是否仍在加载中：远端消息的元数据或内容尚未取回时为 true，
+     * 此时只能显示加载占位，不能判定为「无法识别的消息类型」。
+     */
+    loading?: boolean;
+    /**
+     * 是否加载失败：消息类型已知但文本、语音、图片内容取回失败时为 true，
+     * 与「无法识别的消息类型」区分开。
+     */
+    loadFailed?: boolean;
 }

@@ -36,7 +36,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {watch,reactive} from "vue";
 import {useRouter} from "vue-router";
 import {SeenRouterUtils} from "../../../../ts/router";
@@ -48,7 +48,7 @@ import type {
   CountDownCurrentTime,
 } from 'vant';
 
-const {width, height} = useWindowSize();
+const {width, height} = useViewportSize();
 const router = useRouter();
 const data = reactive<{
     time: number,

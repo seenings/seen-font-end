@@ -190,7 +190,7 @@
 </template>
 
 <script lang="ts" setup>
-import {useWindowSize} from "@vant/use";
+import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {showImagePreview} from "vant";
 import {onMounted, ref, watch} from "vue";
 import {useRouter} from "vue-router";
@@ -358,7 +358,7 @@ const selfUserIdToSendInfo = () => {
   });
 };
 
-const {width, height} = useWindowSize();
+const {width, height} = useViewportSize();
 
 onMounted(() => {
   loadChatList();

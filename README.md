@@ -1,79 +1,98 @@
 # seen-font-end 前端项目
 
-## 技术栈
+> **池老师出品** — 「转觅」（SEEN）移动端 Web 前端：Vue 3 + TypeScript + Vite + Vant 4，按 PWA 标准交付，添加到主屏幕后可获得类原生 App 的全屏体验。
 
-Vue 3 + TypeScript + Vite
+简体中文 | [English](README.en.md)
 
-## 开发IDE推荐配置
+> **文档约定**：本文件与 [README.en.md](README.en.md) 为双语对照文档，章节编号、段落、表格行与链接一一对应；修改其中一份时必须同步修改另一份。本文件只做项目介绍，环境配置、开发、构建与发布命令见 [HELP.md](HELP.md)。
 
-推荐使用 VSCode 搭配以下插件，需禁用旧版 Vetur：
+## 1 项目定位
 
-1. Volar
-2. TypeScript Vue Plugin (Volar)
+| 项目属性 | 内容 |
+|---|---|
+| 所属产品 | 转觅（SEEN）社交应用移动端 |
+| 工程坐标 | `seen-font-end`（npm 包名同名） |
+| 当前版本 | `0.1.108`（由环境变量 `SEEN_VERSION` 写入 `package.json`） |
+| 技术栈 | Vue 3 + TypeScript + Vite + Vant 4 + Pinia + Vue Router + vite-plugin-pages |
+| 运行形态 | 手机浏览器 H5 / PWA（`manifest.webmanifest`，`display: standalone`，`orientation: portrait`） |
+| 线上地址 | <https://seenings.github.io/seen-font-end/> |
+| 配套工程 | 后端 [seen-backend](../seen-backend/README.md) |
+| 作者 | 池老师 |
 
-### 提升TS编译速度：Volar 接管模式
+## 2 功能模块
 
-1. 打开命令面板执行 `Extensions: Show Built-in Extensions`
-2. 找到 `TypeScript and JavaScript Language Features`，右键选择「禁用 (工作区)」
-3. 执行 `Developer: Reload Window` 重启编辑器
+页面目录与 URL 一一对应（由 `vite-plugin-pages` 按 `src/main/vue/views` 目录自动生成路由）：
 
-## TS 类型支持说明
+| 目录 | 页面 | 说明 |
+|---|---|---|
+| `consumer/index` | WelcomePage / LoginPage / BasicInfo / PageNotFound | 欢迎页、登录页、基础信息、404 |
+| `consumer/first` | MainSwipe / ChatList / SettingPage | 主页（左右滑动推荐用户）、聊天列表、设置（底部三栏导航） |
+| `consumer/chat` | ChatWindow | 聊天窗口，支持文本 / 图片 / 语音 / 视频消息；导航栏「解读」入口在设置开启后显示，新消息到达自动用古文解读最近对话；消息区分「加载中占位 / 加载失败 / 无法识别」三态；`consumer/first` 设置页提供解读开关与隐私协议确认 |
+| `consumer/introduce` | PersonIntroduce / EditPersonIntroduce / EditTag / EditUserPhoto | 个人介绍浏览与编辑、标签编辑、照片编辑 |
+| `consumer/info` | EditBasicInformation | 编辑基本资料 |
+| `consumer/friend` | SendUserInfo / RecUserInfo | 发送 / 接收好友信息 |
+| `consumer/sys` | AboutSeen / PrivacySecurity | 关于转觅；隐私与安全（并列展示《转觅隐私保护指引》与《对话古文解读隐私保护协议》两个 Markdown 协议入口） |
 
-TS 默认无法识别 `.vue` 文件类型，项目使用 `vue-tsc` 替代原生 `tsc` 做类型校验；编辑器依赖 Volar 插件识别Vue组件类型。
+## 3 工程结构
 
-## 项目脚本说明
+| 路径 | 说明 |
+|---|---|
+| `src/main/ts/config` | 环境与接口配置（`config/sys/env`、`config/sys/ajax`） |
+| `src/main/ts/http` | 请求封装（`seen-axios.ts` 统一拦截）与接口定义 |
+| `src/main/ts/model` | 数据模型枚举与类型（聊天消息、好友、照片、学校等） |
+| `src/main/ts/router` | 路由实例、`PathEnum` 路径常量、`SeenRouterUtils` 跳转工具 |
+| `src/main/ts/service` | 业务服务层（登录、照片等） |
+| `src/main/ts/store` | Pinia 状态仓库 |
+| `src/main/ts/util` | 工具方法（含视口尺寸 Hook `useViewportSize`） |
+| `src/main/vue/views` | 页面（目录即路由） |
+| `src/main/vue/components` | 公共组件（底部导航栏、返回、上传等） |
+| `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
+| `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
+| `test` | 独立测试页（多图上传、IndexedDB 图片缓存） |
 
-### 环境初始化
+## 4 关键设计
 
-```sh
-npm install
-```
+### 4.1 类 App 体验（PWA + 视口锁定）
 
-### 本地热更新开发
+1. `index.html` 声明 `viewport-fit=cover`、`theme-color`、`apple-mobile-web-app-*`、`manifest`、`apple-touch-icon`，添加到主屏幕后以 standalone 全屏运行；
+2. 全局锁定视口：`html/body` 禁止整页滚动与回弹（`overflow: hidden` + `overscroll-behavior: none`），`body` 采用 `position: fixed` 防止地址栏收缩带动布局，`#app` 高度取 `100dvh`；
+3. 页面内容统一放进 `.seen-page` 滚动容器（`overscroll-behavior: contain`，滚动不向外传递）；自带固定底栏的页面使用 `.seen-page--fixed` 自行分配高度；
+4. `useViewportSize` 替代 `useWindowSize`：优先读取 `visualViewport`，变化小于 120px 视为地址栏抖动直接忽略，仅屏幕旋转 / 软键盘等大幅变化才更新。
 
-```sh
-npm run dev
-```
+### 4.2 路由与请求
 
-### 生产打包（类型校验+压缩）
+1. 路由由目录自动生成，路径常量集中在 `PathEnum`，跳转统一走 `SeenRouterUtils.toPage`；
+2. 接口请求统一经 `seenAxios` 发出，开发服务端口 `8101`，`/seen` 代理到后端 `http://[::1]:10082`。
 
-```sh
-npm run build
-```
+### 4.3 对话古文解读
 
-### 单元测试 Vitest
+1. 功能默认关闭，可在「设置 → 对话古文解读」中开启或关闭；开启前必须先阅读并同意《对话古文解读隐私保护协议》（Markdown 原文位于 `src/main/resources/chat-interpret-privacy-agreement.md`，随前端打包），协议版本升级后需重新同意；同意时调用 `POST /seen/rest-v1/chat/interpret/agreement/agree` 将同意记录写入服务端时态表 `user_agreement_consent`（`valid_from / valid_to` 保留全量历史，支持时间回溯），进入设置页时通过 `agreed` 接口校验并校准本地状态；协议全文与原有的《转觅隐私保护指引》（`src/main/resources/privacy-security.md`）并列放在「设置 → 隐私与安全」中随时查看；关闭后聊天窗口隐藏「解读」入口，不再自动解读；
+2. 开启后，新消息到达（SSE 实时推送的文字消息或自己新发出的文字消息）会立即在后台自动解读最近文字对话，连续消息自动防抖合并；解读结果按对话内容缓存，弹层打开时直接展示最新结果并随新消息自动刷新，弹层未打开时导航栏「解读」显示未读小红点；弹层位于底部（占屏高 72%，内容区独立滚动），不改动消息列表、输入框与 SSE 连接，打开前自动收起输入法；
+3. 只提交最近 12 条非空文字消息（按时间升序，标注「我 / 对方」），不提交整段历史；对话内容未变化时复用上次结果，「重新解读」强制刷新；
+4. 接口 `POST /seen/rest-v1/chat/interpret/last-dialogue`，后端调用火山方舟 DeepSeek-V4.1-Flash，要求只引用真实古文并标明篇段出处（如《论语·学而》第一则），返回整体解读与逐条古文、出处、白话释义、潜台词；最新一条消息必定纳入逐条解读（后端校验并在缺失时自动重试一次）；对话为英文时自动改用英文古典名句（出处如 Hamlet, Act 3, Scene 1），解读结果亦为英文；
+5. 模型名等配置由后端环境变量 `ARK_AI_*` 提供，前端不接触密钥。
 
-```sh
-npm run test:unit
-```
+### 4.4 开发环境约定
 
-### E2E 测试
+1. 推荐 VSCode，安装 Volar 与 TypeScript Vue Plugin (Volar)，并禁用旧版 Vetur；
+2. 可让 Volar 接管 TS 服务以提升编译速度：命令面板执行 `Extensions: Show Built-in Extensions` → 禁用 `TypeScript and JavaScript Language Features`（工作区）→ `Developer: Reload Window`；
+3. TS 默认无法识别 `.vue`，类型校验使用 `vue-tsc` 替代原生 `tsc`，编辑器依赖 Volar 识别组件类型。
 
-1. 开发环境快速测试
+## 5 版本与发布规范
 
-```sh
-npm run test:e2e:dev
-```
+1. 版本号统一由本地 `.env.secret.txt` 读取 `SEEN_VERSION` 环境变量写入 `package.json`；
+2. Node 使用 IDE 内置版本，具体路径见 [HELP.md](HELP.md)「环境前置配置」；
+3. GitHub Pages 发布由 `.github/workflows/github-pages.yml` 完成，npm 包发布见 [HELP.md](HELP.md) 第五节。
 
-2. 基于生产构建全量测试（CI发布前推荐）
+## 6 文档导航
 
-```sh
-npm run build
-npm run test:e2e
-```
+| 文档 | 用途 |
+|---|---|
+| [README.md](README.md) | 项目介绍（简体中文，本文件） |
+| [README.en.md](README.en.md) | Project introduction (English) |
+| [HELP.md](HELP.md) | 操作运维手册：环境前置、本地开发与构建、版本迭代、Git 发布、NPM 发布命令 |
+| [Vite 配置参考](https://vitejs.dev/config/) | Vite 官方配置文档 |
 
-### 代码格式化与校验 ESLint
+---
 
-```sh
-npm run lint
-```
-
-## 配置文档
-
-自定义Vite配置参考官方文档：[Vite Configuration Reference](https://vitejs.dev/config/)
-
-## 版本与发布规范
-
-1. 版本号统一由本地 `.env.secret.txt` 读取 `SEEN_VERSION` 环境变量；
-2. 完整环境加载、版本管理、Git提交、NPM发布操作流程见 HELP.md；
-3. Node 固定版本：24.16.0，使用IDE内置Node环境。
+池老师出品
