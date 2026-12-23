@@ -12,7 +12,7 @@
 |---|---|
 | Product | Mobile client of the "转觅" (SEEN) social app |
 | Coordinates | `seen-font-end` (also the npm package name) |
-| Current version | `0.1.109` (written into `package.json` from the `SEEN_VERSION` environment variable) |
+| Current version | Taken from the `version` field of [package.json](package.json) (written from the `SEEN_VERSION` environment variable; this document no longer hard-codes a version number) |
 | Tech stack | Vue 3 + TypeScript + Vite + Vant 4 + Vue Router + vite-plugin-pages |
 | Runtime form | Mobile browser H5 / PWA (`manifest.webmanifest`, `display: standalone`, `orientation: portrait`) |
 | Online address | <https://seenings.github.io/seen-font-end/> |
