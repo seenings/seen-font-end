@@ -29,7 +29,14 @@
                         alt="头像"
                         fit="cover"
                         position="center"
-                    />
+                    >
+                      <!-- 照片加载失败时展示默认占位头像，避免裂图 -->
+                      <template #error>
+                        <div class="seen-image-fallback">
+                          <van-icon name="user-o" size="48"/>
+                        </div>
+                      </template>
+                    </van-image>
                   </van-col>
                 </van-row>
                 <van-row title="底下介绍">

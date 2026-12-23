@@ -36,7 +36,14 @@
                       0
                     )
                   "
-                />
+                >
+                  <!-- 照片加载失败时展示默认占位头像，避免裂图 -->
+                  <template #error>
+                    <div class="seen-image-fallback">
+                      <van-icon name="user-o" size="24"/>
+                    </div>
+                  </template>
+                </van-image>
               </van-col>
               <van-col v-if="userChatInfo!=null" span="14" @click="openChatWindow(userChatInfo.userId)">
                 <van-row>
@@ -89,7 +96,14 @@
                     alt="照片"
                     fit="cover"
                     @click="imagePreview([recInfo.mainPhotoUrl], 0)"
-                />
+                >
+                  <!-- 照片加载失败时展示默认占位头像，避免裂图 -->
+                  <template #error>
+                    <div class="seen-image-fallback">
+                      <van-icon name="user-o" size="24"/>
+                    </div>
+                  </template>
+                </van-image>
               </van-col>
               <van-col span="20">
                 <van-row
@@ -139,7 +153,14 @@
                     :width="(width / 24) * 4"
                     fit="cover"
                     @click="imagePreview([sendInfo.mainPhotoUrl], 0)"
-                />
+                >
+                  <!-- 照片加载失败时展示默认占位头像，避免裂图 -->
+                  <template #error>
+                    <div class="seen-image-fallback">
+                      <van-icon name="user-o" size="24"/>
+                    </div>
+                  </template>
+                </van-image>
               </van-col>
               <van-col span="20">
                 <van-row
