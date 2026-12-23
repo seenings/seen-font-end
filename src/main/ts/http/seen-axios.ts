@@ -18,7 +18,7 @@ let redirectingToLogin = false;
 
 seenAxios.interceptors.response.use((res: AxiosResponse<string, object>) => {
     if (res.status === 500 || res.status == 400) {
-        showNotify({message: res.statusText, type: "danger"});
+        showNotify({message: res.status === 400 ? "请求参数有误" : "服务异常，请稍后重试", type: "danger"});
         console.error(res.data);
     }
     return res;
@@ -43,9 +43,9 @@ seenAxios.interceptors.response.use((res: AxiosResponse<string, object>) => {
         }
         return Promise.reject(error);
     }
-    // 服务端异常统一提示
+    // 服务端异常统一提示，避免直接暴露英文 statusText
     if (status === 500 || status === 503) {
-        showNotify({message: error.response.statusText, type: "danger"});
+        showNotify({message: "服务异常，请稍后重试", type: "danger"});
     }
     return Promise.reject(error);
 });
