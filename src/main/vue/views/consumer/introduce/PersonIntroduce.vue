@@ -35,7 +35,14 @@
                   :width="(rate * 3 * 9) / 10"
                   fit="cover"
                   position="center"
-              />
+              >
+                <!-- 照片加载失败时展示默认占位，避免裂图 -->
+                <template #error>
+                  <div class="seen-image-fallback">
+                    <van-icon name="user-o" size="36"/>
+                  </div>
+                </template>
+              </van-image>
             </van-swipe-item>
           </van-swipe>
         </van-col>
@@ -338,7 +345,14 @@
                       :width="(wideRate * 9 * 8) / 10"
                       fit="cover"
                       position="center"
-                  />
+                  >
+                    <!-- 照片加载失败时展示默认占位，避免裂图 -->
+                    <template #error>
+                      <div class="seen-image-fallback">
+                        <van-icon name="user-o" size="36"/>
+                      </div>
+                    </template>
+                  </van-image>
                 </van-col>
               </van-row>
               <seen-blank-row/>

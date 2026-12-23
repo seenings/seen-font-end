@@ -24,7 +24,14 @@
             0
           )
         "
-      />
+      >
+        <!-- 头像加载失败时展示默认占位，避免裂图 -->
+        <template #error>
+          <div class="seen-image-fallback">
+            <van-icon name="user-o" size="28"/>
+          </div>
+        </template>
+      </van-image>
       <van-image
           v-else
           alt="welcome"
