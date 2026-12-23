@@ -1,4 +1,5 @@
 <template>
+  <template v-if="!userNotFound">
   <van-row ref="personIntroduceMain">
     <van-col :span="24">
       <seen-blank-row :height="20" title="顶部空白"/>
@@ -79,8 +80,7 @@
                 @click="onClickEditIncompleteInfo"
             >
               {{
-                userIntroduceInfo.birthYear +
-                "年"
+                userIntroduceInfo.birthYear ? userIntroduceInfo.birthYear + "年" : ""
               }}
               <label v-if="userIntroduceInfo.constellation">
                 {{
@@ -156,7 +156,7 @@
                 style="text-align: left"
                 @click="onClickEditIncompleteInfo"
             >
-              {{ Education.key(userIntroduceInfo.educationId) }}
+              {{ userIntroduceInfo.educationId >= 0 ? Education.key(userIntroduceInfo.educationId) : "" }}
               <label v-if="userIntroduceInfo.schoolName">
                 {{
                   "·" + userIntroduceInfo.schoolName
@@ -440,6 +440,11 @@
     </van-row>
     <seen-blank-row :height="30"></seen-blank-row>
   </van-sticky>
+  </template>
+  <!-- 用户不存在时展示统一空状态，避免渲染假数据或 null 年 -->
+  <van-empty v-else description="用户不存在" image="error">
+    <van-button round type="primary" @click="onClickGoHome">返回主页</van-button>
+  </van-empty>
   <van-action-sheet v-model:show="showCoinEnough" title="玫瑰花足够">
     <van-row>
       <van-col span="1" style="opacity: 0">空白列</van-col>
@@ -531,11 +536,41 @@ import PhotoUtil from "../../../../ts/util/consumer/photo/photo-util.ts";
 import {PathEnum} from "../../../../ts/router";
 import {NavigatorUtil} from "../../../../ts/context/navigator-util.ts";
 
+/**
+ * 安全解析路由中的 pageUserId：缺失、NaN、非正数一律视为非法。
+ * @param val 路由查询参数值
+ * @returns 合法用户ID，非法时返回 NaN
+ */
+const parsePageUserId = (val: unknown): number => {
+  // 兼容数组形式的重复查询参数，只取第一个值
+  const raw = Array.isArray(val) ? val[0] : val;
+  if (raw === undefined || raw === null || raw === "") {
+    return NaN;
+  }
+  // 仅接受正整数且处于安全整数范围的用户ID
+  const num = Number(raw);
+  return Number.isSafeInteger(num) && num > 0 ? num : NaN;
+};
+/**
+ * 判断当前页面用户ID是否合法。
+ */
+const isValidPageUserId = (): boolean => Number.isSafeInteger(pageUserId.value) && pageUserId.value > 0;
+
 const primaryColor = ref("#437de8");
 const personIntroduceMain = ref<Element>();
 const route = useRoute();
+const router = useRouter();
 //对方的id
-const pageUserId: Ref<number> = ref<number>(Number(route.query.pageUserId + ""));
+const pageUserId: Ref<number> = ref<number>(parsePageUserId(route.query.pageUserId));
+// 用户不存在标记：为 true 时展示统一空状态，不渲染资料
+const userNotFound = ref(false);
+
+/**
+ * 返回主页（替换当前历史记录，避免返回时再次进入非法页面）。
+ */
+const onClickGoHome = () => {
+  router.replace({path: `/${PathEnum.Welcome}`});
+};
 
 const selfEdit = ref(false);
 const checkSelf = () => {
@@ -551,7 +586,6 @@ const checkSelf = () => {
     }
   });
 };
-const router = useRouter();
 const onClickIntroduceEdit = (introduceTypeId: number) => {
   SeenRouterUtils.toPage(router, PathEnum.EditPersonIntroduce, {
     introduceTypeIndex: introduceTypeId,
@@ -810,76 +844,52 @@ const destUserIdToFocus = () => {
     loading.value = false;
   });
 };
-const userIntroduceInfo = ref<UserIntroduceInfo>({
-  /**
-   * 用户ID
-   */
-  userId: pageUserId.value,
-  /**
-   * 用户认证
-   */
-  userAuthId: 0,
-  /**
-   * 昵称
-   */
-  aliasName: "梅茗",
-  /**
-   * 现居城市名
-   */
-  currentResidenceCityName: "深圳",
-  /**
-   * 出生省份名
-   */
-  birthPlaceProvinceName: "广东",
-  /**
-   * 出生城市名
-   */
-  birthPlaceCityName: "深圳",
-  /**
-   * 出生年份
-   */
-  birthYear: 1996,
-  /**
-   * 星座
-   */
-  constellation: "摩羯座",
-  /**
-   * 体重（千克）
-   */
-  weightKg: 70,
-
-  /**
-   * 身高（厘米）
-   */
-  statureCm: 175,
-  /**
-   * 学历
-   */
-  educationId: Education["学士"],
-  /**
-   * 就读学校
-   */
-  schoolName: "中国医科大学",
-  /**
-   * 职业
-   */
-  workPositionName: "医生",
-  /**
-   * 工作公司
-   */
-  workCompanyName: "深圳市第二人民医院",
+/**
+ * 创建空白用户资料，避免接口失败或用户不存在时展示硬编码假数据。
+ */
+const emptyUserIntroduceInfo = (): UserIntroduceInfo => ({
+  // 用户ID：0 表示尚未加载
+  userId: 0,
+  // 认证状态：-1 表示未知，不展示「已认证/未认证」标签
+  userAuthId: -1,
+  // 昵称与资料字段全部留空
+  aliasName: "",
+  currentResidenceCityName: "",
+  birthPlaceProvinceName: "",
+  birthPlaceCityName: "",
+  birthYear: 0,
+  constellation: "",
+  weightKg: 0,
+  statureCm: 0,
+  // 学历：-1 表示未知，避免空白资料被渲染成「其他」
+  educationId: -1,
+  schoolName: "",
+  workPositionName: "",
+  workCompanyName: "",
 });
+const userIntroduceInfo = ref<UserIntroduceInfo>(emptyUserIntroduceInfo());
 const userIdToUserIntroduceInfo = () => {
   const config = {
     ...API_BASIC_INFO.userIdToUserIntroduceInfo,
     data: [pageUserId.value],
   };
   seenAxios<R<Record<number, UserIntroduceInfo>>>(config).then((res) => {
-    if (res.data.data[pageUserId.value] === undefined) {
+    // 业务失败或响应中不存在该用户时，展示统一空状态并提示
+    if (res.data.code !== StatusCode.SUCCESS || res.data.data?.[pageUserId.value] === undefined) {
       console.error(`用户信息不存在，用户ID${pageUserId.value}`)
+      userNotFound.value = true;
+      loading.value = false;
+      userIntroduceInfo.value = emptyUserIntroduceInfo();
+      showNotify({type: "warning", message: "用户不存在"});
       return;
     }
     userIntroduceInfo.value = res.data.data[pageUserId.value];
+  }).catch(() => {
+    // 请求异常时同样展示空状态，避免残留假数据或空白页
+    userNotFound.value = true;
+    loading.value = false;
+    userIntroduceInfo.value = emptyUserIntroduceInfo();
+    showNotify({type: "danger", message: "用户信息加载失败"});
   });
 };
 const onClickDoTask = () => {
@@ -909,6 +919,12 @@ const onClickEditTag = () => {
 const loading = ref(true);
 
 const onRefresh = () => {
+  // 非法用户ID不发起任何依赖该参数的请求
+  if (!isValidPageUserId()) {
+    return;
+  }
+  userNotFound.value = false;
+  loading.value = true;
   userIdToPrimaryPhotoId();
   userIdToUserIntroduceInfo();
   userIdToPersonIntroduce();
@@ -920,10 +936,16 @@ const onRefresh = () => {
 watch(
     () => route.query.pageUserId,
     (val) => {
-      pageUserId.value = Number(val + "");
-      if (pageUserId.value == null) {
-        console.error("页面访问异常");
-        showToast("页面访问异常");
+      pageUserId.value = parsePageUserId(val);
+      // 缺少或非法 pageUserId 时提示并替换到主页，避免 NaN 请求触发服务端异常
+      if (!isValidPageUserId()) {
+        console.error("页面访问异常：用户ID不存在");
+        userNotFound.value = true;
+        loading.value = false;
+        userIntroduceInfo.value = emptyUserIntroduceInfo();
+        showNotify({type: "danger", message: "用户不存在"});
+        onClickGoHome();
+        return;
       }
       onRefresh();
     },
