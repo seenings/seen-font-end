@@ -11,6 +11,11 @@ seenAxios.interceptors.request.use(
         return config;
     }
 );
+// 登录页路径，令牌失效时统一跳转到这里
+const LOGIN_PATH = "/consumer/LoginPage";
+// 防止并发请求同时返回 401 时重复触发页面跳转
+let redirectingToLogin = false;
+
 seenAxios.interceptors.response.use((res: AxiosResponse<string, object>) => {
     if (res.status === 500 || res.status == 400) {
         showNotify({message: res.statusText, type: "danger"});
@@ -18,9 +23,29 @@ seenAxios.interceptors.response.use((res: AxiosResponse<string, object>) => {
     }
     return res;
 }, (error) => {
-    const res = error.response
-    if (res.status === 500 || res.status === 503) {
-        showNotify({message: res.statusText, type: "danger"});
+    // 读取响应状态码，兼容无响应体的网络异常
+    const res = error.response;
+    const status = res?.status;
+    // 401 表示令牌缺失或已过期：清理本地令牌并跳转登录页
+    if (status === 401) {
+        envService.removeClientToken();
+        // 当前不在登录页且尚未跳转时，携带原地址跳转登录页
+        if (!redirectingToLogin && window.location.pathname !== LOGIN_PATH) {
+            redirectingToLogin = true;
+            // 记录当前完整路径（含查询参数），排除欢迎页避免登录后又回到 3 秒欢迎页
+            const current = window.location.pathname + window.location.search;
+            const needRedirect = current.startsWith("/consumer/")
+                && !current.startsWith("/consumer/WelcomePage");
+            const target = needRedirect
+                ? `${LOGIN_PATH}?redirect=${encodeURIComponent(current)}`
+                : LOGIN_PATH;
+            window.location.replace(target);
+        }
+        return Promise.reject(error);
+    }
+    // 服务端异常统一提示
+    if (status === 500 || status === 503) {
+        showNotify({message: error.response.statusText, type: "danger"});
     }
     return Promise.reject(error);
 });
