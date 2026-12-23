@@ -284,12 +284,21 @@ const syncInterpretAgreementFromServer = () => {
 const bottomActiveName = ref<string>("设置");
 const router = useRouter();
 /**
- * 清理登录信息
+ * 清理登录信息：先调用服务端注销（携带当前令牌），再清理本地状态并跳转登录页。
  */
 const logout = () => {
-  envService.removeClientToken();
-  loginService.clearLoginSession().then(() => {
-    SeenRouterUtils.toPage(router, PathEnum.Login, {});
+  // 先通知服务端注销会话，失败也不阻塞本地退出
+  loginService.clearLoginSession().catch(() => {
+    // 服务端注销失败时忽略，继续清理本地登录态
+  }).finally(() => {
+    // 清除本地登录令牌
+    envService.removeClientToken();
+    // 清除本地对话解读开关与协议同意记录，避免影响下一个登录账号
+    clearInterpretAgreement();
+    // 统一跳转登录页（使用 replace 避免返回到设置页）
+    router.replace({
+      path: `/${PathEnum.Login}`,
+    });
   });
 };
 const userInfo = ref<UserInfo>({

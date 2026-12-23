@@ -76,7 +76,7 @@ import {
   showToast,
 } from "vant";
 import {ref} from "vue";
-import {useRouter} from "vue-router";
+import {useRoute, useRouter} from "vue-router";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 import {AJAX} from "../../../../ts/config";
 import {API_LOGIN} from "../../../../ts/http/login-service-api.ts";
@@ -91,6 +91,31 @@ import {envService} from "../../../../ts/config/sys/env";
 const {height} = useViewportSize();
 
 const router = useRouter();
+const route = useRoute();
+
+/**
+ * 解析登录后的回跳地址，仅允许站内路径，避免开放重定向。
+ *
+ * @returns 合法的站内路径，非法或不存在时返回 undefined
+ */
+const resolveRedirect = (): string | undefined => {
+  // 读取路由守卫写入的 redirect 参数
+  const redirect = route.query.redirect;
+  // 仅接受字符串类型参数
+  if (typeof redirect !== "string" || redirect.length === 0) {
+    return undefined;
+  }
+  // 必须以单个斜杠开头，排除 //evil.com 等协议相对地址
+  if (!redirect.startsWith("/") || redirect.startsWith("//")) {
+    return undefined;
+  }
+  // 回跳到登录页本身没有意义，直接忽略
+  if (redirect.startsWith("/consumer/LoginPage")) {
+    return undefined;
+  }
+  return redirect;
+};
+
 const countDown = ref();
 const data = ref({
   time: 60000, //60秒验证
@@ -133,6 +158,8 @@ const login = () => {
       data: [userId],
     }).then((res: AxiosResponse<R<Record<number, BasicInfo>>>) => {
       if ((res.data.code) === StatusCode.SUCCESS) {
+        // 读取登录前被守卫拦截的目标地址
+        const redirect = resolveRedirect();
         const basicInfo = res.data.data[userId];
         if (
             !basicInfo ||
@@ -141,10 +168,16 @@ const login = () => {
             !basicInfo.birthYear ||
             !basicInfo.education
         ) {
+          // 资料未完善：先补全资料，同时把回跳地址继续透传
           SeenRouterUtils.toPage(router, PathEnum.BasicInfo, {
             userId: userId,
+            ...(redirect ? {redirect} : {}),
           });
+        } else if (redirect) {
+          // 资料完整且有回跳地址：直接回到原目标页面
+          router.replace(redirect);
         } else {
+          // 默认进入主页
           SeenRouterUtils.toPage(router, PathEnum.MainSwipe, {});
         }
         return;

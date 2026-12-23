@@ -164,6 +164,12 @@ const onEnterClick = () => {
     return res.data;
   }).then((data) => {
     if (data.code === StatusCode.SUCCESS) {
+      // 读取登录前被守卫拦截的目标地址，仅接受站内路径
+      const redirect = route.query.redirect;
+      // 合法的回跳地址优先回跳，否则默认进入首页
+      if (typeof redirect === "string" && redirect.startsWith("/") && !redirect.startsWith("//")) {
+        return router.replace(redirect);
+      }
       //进入首页
       return router.push({
         path: '/consumer/first/MainSwipe',
