@@ -872,12 +872,13 @@ const onEnterPress = () => {
   }
 }
 const onSendClick = () => {
-  //放到聊天列表
-  let text = currentInputText.value;
+  // 去除首尾空白后再校验，避免纯空格文本产生无内容的空白气泡
+  const text = currentInputText.value.trim();
   if (text === "") {
     showNotify({type: "warning", message: "没有聊天消息"});
     return;
   }
+  //放到聊天列表
   const localChatMessage: LocalChatMessage = {
     remoteId: null,
     contentType: ContentType.TEXT,
@@ -901,7 +902,25 @@ const onSendClick = () => {
       onChatRecordListEndChange();
     });
     historyIdToRemoteChatMessage([remoteId]);
+  }).catch((error: Error) => {
+    // 发送失败时移除本地乐观消息并提示用户，避免留下发送成功的假气泡
+    removeOptimisticMessage(localChatMessage);
+    showNotify({type: "danger", message: error.message || "消息发送失败"});
   });
+};
+/**
+ * 从本地消息列表中移除指定的乐观消息（用于发送失败回滚）。
+ * @param optimistic 待移除的本地乐观消息
+ */
+const removeOptimisticMessage = (optimistic: LocalChatMessage) => {
+  // 数组元素是 Vue 响应式 Proxy，需用 toRaw 与原始对象比对
+  const optimisticRaw = toRaw(optimistic);
+  // 按引用定位乐观消息下标，避免误删同文本的其他消息
+  const idx = localChatMessages.value.findIndex((item) => toRaw(item) === optimisticRaw);
+  if (idx >= 0) {
+    // 发送失败则撤回本地占位消息
+    localChatMessages.value.splice(idx, 1);
+  }
 };
 //输入框清空
 const onInputClear = () => {
@@ -924,6 +943,11 @@ const sendChatTextMessage = (text: string): Promise<number> => {
     },
   };
   return seenAxios<R<number>>(config).then((res) => {
+    // 服务端返回业务失败码时抛出错误，由调用方回滚乐观消息
+    if (res.data.code !== StatusCode.SUCCESS) {
+      throw new Error(res.data.msg || "消息发送失败");
+    }
+    // 发送成功则带回服务端分配的聊天记录ID
     return res.data.data;
   });
 };
