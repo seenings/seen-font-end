@@ -12,8 +12,8 @@
 |---|---|
 | 所属产品 | 转觅（SEEN）社交应用移动端 |
 | 工程坐标 | `seen-font-end`（npm 包名同名） |
-| 当前版本 | `0.1.108`（由环境变量 `SEEN_VERSION` 写入 `package.json`） |
-| 技术栈 | Vue 3 + TypeScript + Vite + Vant 4 + Pinia + Vue Router + vite-plugin-pages |
+| 当前版本 | `0.1.109`（由环境变量 `SEEN_VERSION` 写入 `package.json`） |
+| 技术栈 | Vue 3 + TypeScript + Vite + Vant 4 + Vue Router + vite-plugin-pages |
 | 运行形态 | 手机浏览器 H5 / PWA（`manifest.webmanifest`，`display: standalone`，`orientation: portrait`） |
 | 线上地址 | <https://seenings.github.io/seen-font-end/> |
 | 配套工程 | 后端 [seen-backend](../seen-backend/README.md) |
@@ -42,13 +42,13 @@
 | `src/main/ts/model` | 数据模型枚举与类型（聊天消息、好友、照片、学校等） |
 | `src/main/ts/router` | 路由实例、`PathEnum` 路径常量、`SeenRouterUtils` 跳转工具 |
 | `src/main/ts/service` | 业务服务层（登录、照片等） |
-| `src/main/ts/store` | Pinia 状态仓库 |
+| `src/main/ts/context` | 浏览器能力封装（`navigator-util.ts`：剪贴板写入） |
 | `src/main/ts/util` | 工具方法（含视口尺寸 Hook `useViewportSize`） |
 | `src/main/vue/views` | 页面（目录即路由） |
 | `src/main/vue/components` | 公共组件（底部导航栏、返回、上传等） |
 | `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
-| `test` | 独立测试页（多图上传、IndexedDB 图片缓存） |
+| `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
 
 ## 4 关键设计
 

@@ -58,10 +58,10 @@ npm run preview
 ### 5. 单元测试（Vitest）
 
 ```powershell
-npx vitest run
+npm test
 ```
 
-> 说明：`package.json` 已注入 `vitest` 依赖，但未定义 `test:unit`、`test:e2e`、`lint` 脚本，需直接调用 `npx vitest run`。
+> 说明：`package.json` 已定义 `test` 脚本（`vitest run`），也可直接调用 `npx vitest run`；用例默认运行在 node 环境（见 `vitest.config.ts`），无需安装 jsdom。
 
 ## 三、日常开发版本迭代
 
