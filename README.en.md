@@ -12,8 +12,8 @@
 |---|---|
 | Product | Mobile client of the "转觅" (SEEN) social app |
 | Coordinates | `seen-font-end` (also the npm package name) |
-| Current version | `0.1.108` (written into `package.json` from the `SEEN_VERSION` environment variable) |
-| Tech stack | Vue 3 + TypeScript + Vite + Vant 4 + Pinia + Vue Router + vite-plugin-pages |
+| Current version | `0.1.109` (written into `package.json` from the `SEEN_VERSION` environment variable) |
+| Tech stack | Vue 3 + TypeScript + Vite + Vant 4 + Vue Router + vite-plugin-pages |
 | Runtime form | Mobile browser H5 / PWA (`manifest.webmanifest`, `display: standalone`, `orientation: portrait`) |
 | Online address | <https://seenings.github.io/seen-font-end/> |
 | Companion project | Backend [seen-backend](../seen-backend/README.en.md) |
@@ -42,13 +42,13 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `src/main/ts/model` | Data model enums and types (chat messages, friends, photos, schools, etc.) |
 | `src/main/ts/router` | Router instance, `PathEnum` path constants, `SeenRouterUtils` navigation helpers |
 | `src/main/ts/service` | Business service layer (login, photos, etc.) |
-| `src/main/ts/store` | Pinia stores |
+| `src/main/ts/context` | Browser capability wrappers (`navigator-util.ts`: clipboard write) |
 | `src/main/ts/util` | Utility helpers (including the viewport size hook `useViewportSize`) |
 | `src/main/vue/views` | Pages (directory = route) |
 | `src/main/vue/components` | Shared components (bottom tab bar, back button, uploaders, etc.) |
 | `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
 | `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
-| `test` | Standalone test pages (multi-photo upload, IndexedDB photo cache) |
+| `test` | Standalone test page entries (test page, multi-photo upload, IndexedDB photo title, photo cache); entry scripts live in `src/main/ts/test` |
 
 ## 4 Key Design Decisions
 
