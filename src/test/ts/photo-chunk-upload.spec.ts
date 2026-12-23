@@ -48,8 +48,8 @@ describe("photo-chunk-upload.ts", () => {
         expect(calcChunkCount(4 * 1024 * 1024, 2 * 1024 * 1024)).toBe(2);
         // 空文件返回 0
         expect(calcChunkCount(0, DEFAULT_CHUNK_SIZE)).toBe(0);
-        // 分片大小非法时使用默认分片大小
-        expect(calcChunkCount(3 * 1024 * 1024, 0)).toBe(2);
+        // 分片大小非法时使用默认分片大小（3MB 按 512KB 分片应分成 6 片）
+        expect(calcChunkCount(3 * 1024 * 1024, 0)).toBe(6);
     });
 
     it("小文件走整文件直传并回传进度", async () => {
@@ -151,6 +151,38 @@ describe("photo-chunk-upload.ts", () => {
         mockSeenAxios.mockResolvedValueOnce(errorResponse("文件不能超过100MB"));
         await expect(uploadPhotoFile(createFile(DIRECT_UPLOAD_THRESHOLD + 1, "big.jpg")))
             .rejects.toThrow("文件不能超过100MB");
+    });
+
+    it("文件大小等于直传阈值走直传，超过阈值则走分片", async () => {
+        // 模拟直传成功返回照片ID 11
+        mockSeenAxios.mockImplementationOnce(() => Promise.resolve(okResponse(11)));
+        // 恰好等于 1MB 的文件应走整文件直传
+        const directId = await uploadPhotoFile(createFile(DIRECT_UPLOAD_THRESHOLD, "edge.jpg"));
+        expect(directId).toBe(11);
+        expect(mockSeenAxios.mock.calls[0][0].url).toBe("/seen/rest-v1/photo/photo/upload");
+        // 清空直传调用记录，验证超过阈值 1 字节时走分片
+        mockSeenAxios.mockReset();
+        mockSeenAxios.mockImplementation((config) => {
+            if (config.url.endsWith("/chunk/init")) {
+                // 1MB+1 字节按 512KB 分片应分成 3 片
+                return Promise.resolve(okResponse({
+                    uploadId: "d".repeat(32),
+                    chunkSize: DEFAULT_CHUNK_SIZE,
+                    chunkCount: 3,
+                    uploadedChunkIndexes: [],
+                }));
+            }
+            if (config.url.endsWith("/chunk/upload")) {
+                return Promise.resolve(okResponse(true));
+            }
+            return Promise.resolve(okResponse(22));
+        });
+        // 超过阈值 1 字节的文件应走分片上传
+        const chunkId = await uploadPhotoFile(createFile(DIRECT_UPLOAD_THRESHOLD + 1, "edge-plus.jpg"));
+        expect(chunkId).toBe(22);
+        expect(mockSeenAxios.mock.calls[0][0].url).toBe("/seen/rest-v1/photo/photo/chunk/init");
+        // 初始化请求携带默认 512KB 分片大小
+        expect(mockSeenAxios.mock.calls[0][0].data.chunkSize).toBe(DEFAULT_CHUNK_SIZE);
     });
 
     it("空文件直接抛出错误", async () => {

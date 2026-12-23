@@ -4,10 +4,10 @@ import seenAxios from "../../../http/seen-axios.ts";
 import type {R} from "../../../model/sys/api-result.ts";
 import {StatusCode} from "../../../model/sys/api-result.ts";
 
-/** 不超过该大小（2MB）直接整文件上传，超过则走分片上传 */
-export const DIRECT_UPLOAD_THRESHOLD = 2 * 1024 * 1024;
-/** 默认分片大小（2MB） */
-export const DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024;
+/** 直接上传阈值：Spring Boot 默认 multipart 单文件上限 1MB，不超过该大小直接整文件上传，超过则走分片上传 */
+export const DIRECT_UPLOAD_THRESHOLD = 1024 * 1024;
+/** 默认分片大小：512KB（不超过直传阈值，保证单个分片请求能通过默认 multipart 限制） */
+export const DEFAULT_CHUNK_SIZE = 512 * 1024;
 /** 单个分片失败后的最大重试次数 */
 const MAX_CHUNK_RETRY = 2;
 /** 分片上传最大并发数 */
