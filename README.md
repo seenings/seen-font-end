@@ -12,7 +12,7 @@
 |---|---|
 | 所属产品 | 转觅（SEEN）社交应用移动端 |
 | 工程坐标 | `seen-font-end`（npm 包名同名） |
-| 当前版本 | `0.1.109`（由环境变量 `SEEN_VERSION` 写入 `package.json`） |
+| 当前版本 | 以 [package.json](package.json) 的 `version` 字段为准（由环境变量 `SEEN_VERSION` 写入，文档不再硬编码版本号） |
 | 技术栈 | Vue 3 + TypeScript + Vite + Vant 4 + Vue Router + vite-plugin-pages |
 | 运行形态 | 手机浏览器 H5 / PWA（`manifest.webmanifest`，`display: standalone`，`orientation: portrait`） |
 | 线上地址 | <https://seenings.github.io/seen-font-end/> |
