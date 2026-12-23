@@ -2,13 +2,9 @@
 import {showImagePreview, showNotify} from "vant";
 import {computed, reactive, ref, watch} from "vue";
 
-import type {AxiosProgressEvent, AxiosResponse} from "axios";
-import {API_PHOTO} from "../../../../ts/http/photo-service-api.ts";
-import seenAxios from "../../../../ts/http/seen-axios.ts";
 import type {PhotoContent} from "../../../../ts/model/consumer/photo/file.ts";
-import type {R} from "../../../../ts/model/sys/api-result.ts";
-import {StatusCode} from "../../../../ts/model/sys/api-result.ts";
 import photoService from "../../../../ts/service/cosumer/photo/photo-service";
+import {uploadPhotoFile} from "../../../../ts/util/consumer/photo/photo-chunk-upload.ts";
 
 interface Props {
   max?: number;
@@ -114,9 +110,7 @@ watch(
     }
 );
 const uploadPhoto = (index: number, file: File): Promise<PhotoContent> => {
-  const formData = new FormData();
-  formData.append("file", file);
-  const uploadPhotoApi = API_PHOTO.uploadPhoto;
+  // 本地预览地址，上传过程中先展示本地图片
   let url = URL.createObjectURL(file);
   let photoContent: PhotoContent = {
     file: file,
@@ -125,40 +119,29 @@ const uploadPhoto = (index: number, file: File): Promise<PhotoContent> => {
     status: "没上传",
   };
   clearProgress(index);
-  return seenAxios<R<number>>({
-    method: uploadPhotoApi.method,
-    url: uploadPhotoApi.url,
-    headers: {
-      "Content-Type": "multipart/form-data",
-    },
-    data: formData,
-    onUploadProgress(progressEvent: AxiosProgressEvent) {
-      //实时获取最新下载进度
-      if (progressEvent.total) {
-        let progress1: {
-          currentRate: number
-          rate: number
-          view: boolean
-        } | undefined = progress[index];
-        if (!progress1) {
-          return
-        }
-        let item = {
-          currentRate: progress1.currentRate,
-          rate: (progressEvent.loaded / progressEvent.total) * 100,
-          view: true,
-        };
-        progress.splice(index, 1, item);
+  // 小文件走整文件直传，大文件自动走分片上传，统一返回照片ID
+  return uploadPhotoFile(file, {
+    onProgress(percent: number) {
+      // 实时更新当前图片的上传进度
+      let progress1 = progress[index];
+      if (!progress1) {
+        return;
       }
+      progress.splice(index, 1, {
+        currentRate: percent,
+        rate: percent,
+        view: true,
+      });
     },
-  }).then((res: AxiosResponse<R<number>>) => {
-    if ((res.data.code) === StatusCode.SUCCESS) {
-      photoIdsRef.value[index] = res.data.data;
-      photoContent.status = "上传成功";
-    } else {
-      photoContent.status = "上传失败";
-      showNotify({message: "图片上传失败，" + res.data.msg + "。"});
-    }
+  }).then((photoId: number) => {
+    // 上传成功：回填照片ID并标记状态
+    photoIdsRef.value[index] = photoId;
+    photoContent.status = "上传成功";
+    return photoContent;
+  }).catch((err: Error) => {
+    // 上传失败：标记状态并展示服务端返回的中文原因
+    photoContent.status = "上传失败";
+    showNotify({message: "图片上传失败，" + (err?.message || "网络异常") + "。"});
     return photoContent;
   });
 };
@@ -248,8 +231,8 @@ const reUploadPhoto = (index: number) => {
         photoContents.value.splice(index, 1, photoContent);
       })
       .catch((err: Error) => {
-        //异常处理逻辑
-        photoContent.status = "上传成功";
+        // 异常处理逻辑：重试后仍失败则标记上传失败
+        photoContent.status = "上传失败";
         console.error(err);
       });
 };
