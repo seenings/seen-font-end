@@ -619,7 +619,7 @@ const onClickSave = () => {
 };
 const basicInformation = ref<BasicInformation>({
   aliasName: "无昵称",
-  birthDate: new Date("1999-01-01"),
+  birthDate: DateUtil.createLocalDate(1999, 1, 1),
   sex: 1,
   stature: 0,
   weight: 0,
@@ -658,7 +658,7 @@ interface EditBasicInformation {
   maritalStatus: number[];
 }
 
-const minDate = new Date("1960-01-01");
+const minDate = DateUtil.createLocalDate(1960, 1, 1);
 
 interface BasicInformation {
   aliasName: string;
@@ -746,11 +746,10 @@ const onClickBirthDateEdit = () => {
 };
 const onClickBirthDateOk = () => {
   showPicker.birthDate = false;
-  basicInformation.value.birthDate = new Date(
-      editBasicInformation.value.birthDate[0] +
-      "-" +
-      editBasicInformation.value.birthDate[1] +
-      "-" +
+  // 生日是纯日期，用本地年月日构造，避免 ISO 字符串按 UTC 解析导致跨时区少一天
+  basicInformation.value.birthDate = DateUtil.createLocalDate(
+      editBasicInformation.value.birthDate[0],
+      editBasicInformation.value.birthDate[1],
       editBasicInformation.value.birthDate[2]
   );
 };
