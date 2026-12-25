@@ -738,7 +738,8 @@ const showPicker = reactive({
 const onClickBirthDateEdit = () => {
   showPicker.birthDate = true;
   if (basicInformation.value.birthDate) {
-    const date = new Date(basicInformation.value.birthDate);
+    // 生日为纯日期，按本地日历日解析，避免 new Date("YYYY-MM-DD") 按 UTC 解析在负偏移时区少一天
+    const date = DateUtil.parseDateOnly(basicInformation.value.birthDate);
     editBasicInformation.value.birthDate[0] = date.getFullYear() + "";
     editBasicInformation.value.birthDate[1] = DateUtil.getMonth(date) + "";
     editBasicInformation.value.birthDate[2] = date.getDate() + "";

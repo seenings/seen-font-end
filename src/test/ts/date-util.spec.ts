@@ -84,4 +84,49 @@ describe("date-util 时区处理", () => {
     // 任意本地 Date 转 ISO 后均为带 Z 的 UTC 字符串
     expect(DateUtil.toUtcIso(new Date("2026-12-23T22:30:15Z"))).toBe("2026-12-23T22:30:15.000Z");
   });
+
+  /**
+   * parseDateOnly：纯日期字符串按本地日历日构造，带时间字符串按绝对时刻解析。
+   */
+  it("parseDateOnly 纯日期不跨日，带时间按绝对时刻解析", () => {
+    // 纯日期构造为本地零点
+    expect(DateUtil.formatDateOnly(DateUtil.parseDateOnly("1999-01-01"))).toBe("1999-01-01");
+    // 带偏移的完整 ISO 时间按绝对时刻解析
+    expect(DateUtil.parseDateOnly("2026-12-23T22:30:15Z").toISOString()).toBe("2026-12-23T22:30:15.000Z");
+    // 空字符串返回非法日期
+    expect(Number.isNaN(DateUtil.parseDateOnly("  ").getTime())).toBe(true);
+  });
+
+  /**
+   * dateToChinenseDate 处理纯日期字符串时不因时区少一天。
+   */
+  it("dateToChinenseDate 纯日期字符串保持原日期", () => {
+    // 服务端 LocalDate 序列化为 YYYY-MM-DD，按本地日历日展示
+    expect(DateUtil.dateToChinenseDate("1999-01-01")).toBe("1999年1月1日");
+  });
+
+  /**
+   * dateToChinenseDateTime 处理无偏移服务端字符串时按 UTC 解释（与 parseServerDateTime 一致）。
+   */
+  it("dateToChinenseDateTime 无偏移字符串按 UTC 解析", () => {
+    // 服务端 UTC 时间 2026-12-23T22:30:15 在本机时区（测试环境 Asia/Shanghai）展示为次日 06:30:15
+    const text = DateUtil.dateToChinenseDateTime("2026-12-23T22:30:15");
+    // 直接按解析后的 Date 格式化作为预期，避免依赖测试机时区书写死断言
+    const expected = DateUtil.dateToChinenseDateTime(DateUtil.parseServerDateTime("2026-12-23T22:30:15"));
+    expect(text).toBe(expected);
+    // 与带 Z 的同一时刻结果一致
+    expect(text).toBe(DateUtil.dateToChinenseDateTime("2026-12-23T22:30:15Z"));
+  });
+
+  /**
+   * fromNowByMinute 对无偏移服务端字符串按 UTC 解析（不是按本地时间误判为未来/过去 8 小时）。
+   */
+  it("fromNowByMinute 无偏移字符串按 UTC 解析", () => {
+    // 取当前时刻的 UTC 无偏移字符串，按 UTC 解析后应为「几秒/一分钟内」而不是 8 小时后
+    const now = new Date();
+    const utcText = now.toISOString().slice(0, 19);
+    const relative = DateUtil.fromNowByMinute(utcText);
+    // 中文 locale 下不应出现「后」
+    expect(relative.includes("后")).toBe(false);
+  });
 });

@@ -99,6 +99,15 @@
         <van-cell
             border
             class="seen-left"
+            icon="clock-o"
+            is-link
+            title="时区"
+            :value="timeZoneLabel"
+            @click="showTimeZoneSheet = true"
+        />
+        <van-cell
+            border
+            class="seen-left"
             icon="share"
             is-link
             title="推荐给朋友"
@@ -137,6 +146,26 @@
   <van-dialog :show="qrShare" @confirm="qrShare=false" title="发送二维码图片给朋友">
     <div v-html="qrShareContent"></div>
   </van-dialog>
+  <!-- 时区选择：跟随设备或指定 IANA 时区，保存到服务端 user.time_zone 与本地缓存 -->
+  <van-action-sheet
+      v-model:show="showTimeZoneSheet"
+      :actions="timeZoneActions"
+      cancel-text="取消"
+      title="选择展示时区"
+      @select="onSelectTimeZone"
+  />
+  <van-dialog
+      v-model:show="showCustomTimeZoneDialog"
+      show-cancel-button
+      title="自定义 IANA 时区"
+      @confirm="onConfirmCustomTimeZone"
+  >
+    <van-field
+        v-model="customTimeZone"
+        label="时区名"
+        placeholder="例如 America/New_York"
+    />
+  </van-dialog>
   <!-- 解读隐私协议弹层：开启解读前要求同意 -->
   <privacy-agreement-popup
       v-model:show="showAgreement"
@@ -155,7 +184,7 @@ import {
   showImagePreview,
   showToast
 } from "vant";
-import {onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {useRouter} from "vue-router";
 import MainPageBottom from "../../../components/MainPageBottom.vue";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
@@ -184,6 +213,100 @@ import {
   isInterpretEnabled,
   setInterpretEnabled,
 } from "../../../../ts/service/consumer/chat/interpret-setting.ts";
+import {TimeZoneUtil} from "../../../../ts/util/time-zone-util.ts";
+
+// 用户时区偏好（空字符串表示跟随设备时区）
+const currentTimeZone = ref<string>(TimeZoneUtil.getSavedTimeZone());
+// 时区选择面板显隐
+const showTimeZoneSheet = ref(false);
+// 自定义时区输入弹窗显隐
+const showCustomTimeZoneDialog = ref(false);
+// 自定义时区输入值
+const customTimeZone = ref("");
+// 常用 IANA 时区列表（覆盖常见用户分布与极端偏移）
+const COMMON_TIME_ZONES = [
+  "Asia/Shanghai",
+  "Asia/Tokyo",
+  "Asia/Singapore",
+  "Europe/London",
+  "Europe/Paris",
+  "America/New_York",
+  "America/Los_Angeles",
+  "UTC",
+];
+// 时区设置项展示文案：跟随设备时显示设备探测结果
+const timeZoneLabel = computed(() =>
+    currentTimeZone.value ? currentTimeZone.value : `跟随设备（${TimeZoneUtil.detectDeviceTimeZone()}）`
+);
+// 时区选择项：跟随设备、常用时区、自定义输入
+const timeZoneActions = computed(() => {
+  const deviceZone = TimeZoneUtil.detectDeviceTimeZone();
+  return [
+    {name: `跟随设备（${deviceZone}）`, value: ""},
+    ...COMMON_TIME_ZONES.map((zone) => ({
+      name: zone,
+      value: zone,
+      // 当前选中项高亮
+      color: zone === currentTimeZone.value ? "#1989fa" : undefined,
+    })),
+    {name: "自定义 IANA 时区…", value: "__custom__"},
+  ];
+});
+
+/**
+ * 保存用户时区偏好：先写服务端，成功后更新本地缓存与页面展示。
+ *
+ * @param timeZone IANA 时区名，空字符串表示跟随设备
+ */
+const saveTimeZonePreference = (timeZone: string) => {
+  const normalized = TimeZoneUtil.normalize(timeZone);
+  // 非空但校验不通过时提示，避免把非法时区提交给服务端
+  if (timeZone.trim() && !normalized) {
+    showToast("时区不合法，请输入 IANA 时区名，例如 Asia/Shanghai");
+    return;
+  }
+  seenAxios<R<boolean>>({
+    ...API_BASIC_INFO.saveTimeZone,
+    params: {timeZone: normalized},
+  })
+      .then((res) => {
+        if (res.data && res.data.code === StatusCode.SUCCESS && res.data.data === true) {
+          // 服务端保存成功后再更新本地缓存，保证多端一致
+          TimeZoneUtil.saveTimeZone(normalized);
+          currentTimeZone.value = normalized;
+          // 同步当前用户信息中的时区字段
+          if (userInfo.value) {
+            userInfo.value.timeZone = normalized || null;
+          }
+          showToast(normalized ? `展示时区已设为 ${normalized}` : "已跟随设备时区");
+        } else {
+          showToast((res.data && res.data.msg) || "时区保存失败，请稍后重试");
+        }
+      })
+      .catch(() => {
+        showToast("时区保存失败，请检查网络后重试");
+      });
+};
+
+/**
+ * 处理时区选择面板点击：自定义时打开输入弹窗，其余直接保存。
+ */
+const onSelectTimeZone = (action: {name: string; value?: string}) => {
+  if (action.value === "__custom__") {
+    // 打开自定义输入，默认填充当前生效时区
+    customTimeZone.value = currentTimeZone.value || TimeZoneUtil.detectDeviceTimeZone();
+    showCustomTimeZoneDialog.value = true;
+    return;
+  }
+  saveTimeZonePreference(action.value ?? "");
+};
+
+/**
+ * 确认自定义时区输入。
+ */
+const onConfirmCustomTimeZone = () => {
+  saveTimeZonePreference(customTimeZone.value);
+};
 
 // 读取当前解读开关状态（默认关闭，需同意协议后开启）
 const interpretEnabled = ref<boolean>(isInterpretEnabled());
@@ -344,6 +467,10 @@ const loadUserInfo = () => {
   }).then((res: AxiosResponse<R<UserInfo>>) => {
     if ((res.data.code) === StatusCode.SUCCESS) {
       userInfo.value = res.data.data;
+      // 以服务端时区偏好为准同步本地缓存（为空表示跟随设备时区）
+      const serverTimeZone = TimeZoneUtil.normalize(res.data.data.timeZone);
+      TimeZoneUtil.saveTimeZone(serverTimeZone);
+      currentTimeZone.value = serverTimeZone;
     }
   });
 };

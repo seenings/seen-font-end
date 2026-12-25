@@ -5,6 +5,8 @@ export interface UserInfo {
     aliasName: string;
     sex: SexValue;
     mainPhotoId: number;
+    /** 用户时区偏好（IANA 时区名，如 Asia/Shanghai；null 表示跟随设备时区） */
+    timeZone?: string | null;
 }
 
 /**
