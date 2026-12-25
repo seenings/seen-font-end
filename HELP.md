@@ -1,6 +1,7 @@
 # seen-font-end 操作运维手册（Windows PowerShell）
 
-本文档只保留可直接执行的配置、开发、构建、部署与发布命令，按操作顺序编排。项目介绍见 [README.md](README.md)（简体中文）/ [README.en.md](README.en.md)（English）。
+本文档只保留可直接执行的配置、开发、构建、部署与发布命令，按操作顺序编排。项目介绍见 [README.md](README.md)
+（简体中文）/ [README.en.md](README.en.md)（English）。
 
 ## 一、环境前置配置
 
@@ -78,7 +79,8 @@ npm run preview
 npm test
 ```
 
-> 说明：`package.json` 已定义 `test` 脚本（`vitest run`），也可直接调用 `npx vitest run`；用例默认运行在 node 环境（见 `vitest.config.ts`），无需安装 jsdom。
+> 说明：`package.json` 已定义 `test` 脚本（`vitest run`），也可直接调用 `npx vitest run`；用例默认运行在 node 环境（见
+> `vitest.config.ts`），无需安装 jsdom。
 
 ## 三、日常开发版本迭代
 
@@ -103,7 +105,7 @@ npm pkg get version
 
 ```powershell
 git add .
-git commit -m "解决多项问题；#110"
+git commit -m "时区适配；#110"
 ```
 
 ### 2. 拉取主线并变基
@@ -131,10 +133,10 @@ git push origin dev_chixh
 
 发布工作流统一在 `.github/workflows/github-pages.yml` 中定义，包含两个任务：
 
-| 任务 | 触发条件 | 执行内容 |
-|---|---|---|
-| `deploy` | 推送到 `main` 分支，或手动 `workflow_dispatch` | `npm install` → `npm test` → `npm run build` → 部署 `./dist` 到 GitHub Pages |
-| `npm_job` | 推送 `v*` 标签，或手动 `workflow_dispatch` | 校验标签与 `package.json` 版本一致 → `npm install` → `npm test` → `npm run build` → `npm publish --access public` |
+| 任务      | 触发条件                                       | 执行内容                                                                                                          |
+|-----------|------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| `deploy`  | 推送到 `main` 分支，或手动 `workflow_dispatch` | `npm install` → `npm test` → `npm run build` → 部署 `./dist` 到 GitHub Pages                                      |
+| `npm_job` | 推送 `v*` 标签，或手动 `workflow_dispatch`     | 校验标签与 `package.json` 版本一致 → `npm install` → `npm test` → `npm run build` → `npm publish --access public` |
 
 ### 1. 自动发布（推荐）
 
@@ -144,7 +146,8 @@ git push origin dev_chixh
 git push origin "v$env:SEEN_VERSION"
 ```
 
-前置条件：在仓库 **Settings → Secrets and variables → Actions** 中配置 `NPM_TOKEN`（npm 官网生成的 Automation / Publish 类型 Token）。
+前置条件：在仓库 **Settings → Secrets and variables → Actions** 中配置 `NPM_TOKEN`（npm 官网生成的 Automation / Publish 类型
+Token）。
 
 ### 2. 手动补发
 

@@ -1,6 +1,6 @@
 {
   "name": "seen-font-end",
-  "version": "0.1.110",
+  "version": "0.1.111",
   "type": "module",
   "author": {
     "name": "songchi tech ltd.",
@@ -25,10 +25,10 @@
     "dayjs": "^1.11.23",
     "enum-plus": "^3.4.3",
     "vant": "^4.10.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vite-plugin-pages": "^0.33.3",
     "vitest": "^5.1.2",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.7"
   }
 }
