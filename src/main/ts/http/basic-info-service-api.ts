@@ -91,4 +91,14 @@ export const API_BASIC_INFO = {
         url: "/rest-v1/user/self-info/self-user-id-to-tag-id",
         method: "post",
     },
+    /** 查询当前用户时区偏好（IANA 时区名，未设置返回 null 表示跟随设备） */
+    selfTimeZone: {
+        url: "/seen/rest-v1/user/self-info/self-time-zone",
+        method: "post",
+    },
+    /** 保存当前用户时区偏好（timeZone 为空表示恢复跟随设备） */
+    saveTimeZone: {
+        url: "/seen/rest-v1/user/self-info/save-time-zone",
+        method: "post",
+    },
 };

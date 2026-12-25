@@ -79,7 +79,9 @@ import {ref} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 import {AJAX} from "../../../../ts/config";
+import {API_BASIC_INFO} from "../../../../ts/http/basic-info-service-api.ts";
 import {API_LOGIN} from "../../../../ts/http/login-service-api.ts";
+import {TimeZoneUtil} from "../../../../ts/util/time-zone-util.ts";
 import {API_PUBLIC} from "../../../../ts/http/public-service-api.ts";
 import seenAxios from "../../../../ts/http/seen-axios.ts";
 import type {BasicInfo} from "../../../../ts/model/consumer/user-info/BasicInfo.ts";
@@ -133,6 +135,41 @@ const onFinish = () => {
 const onLoginClick = () => {
   return login();
 };
+/**
+ * 登录后同步用户时区：服务端已有时区则缓存到本地；
+ * 服务端未设置时上报当前设备时区（登录/注册即记录用户时区）。
+ *
+ * @returns 同步完成（失败不阻断登录跳转）
+ */
+const syncTimeZoneAfterLogin = (): Promise<void> => {
+  return seenAxios<R<string>>({
+    ...API_BASIC_INFO.selfTimeZone,
+  })
+      .then((res: AxiosResponse<R<string>>) => {
+        if (!res.data || res.data.code !== StatusCode.SUCCESS) {
+          return;
+        }
+        // 服务端已有时区偏好：以服务端为准同步本地缓存
+        if (res.data.data) {
+          TimeZoneUtil.saveTimeZone(res.data.data);
+          return;
+        }
+        // 服务端未设置：上报设备时区，后续业务日界统计按用户时区换算
+        const deviceTimeZone = TimeZoneUtil.detectDeviceTimeZone();
+        return seenAxios<R<boolean>>({
+          ...API_BASIC_INFO.saveTimeZone,
+          params: {timeZone: deviceTimeZone},
+        }).then((saveRes: AxiosResponse<R<boolean>>) => {
+          if (saveRes.data && saveRes.data.code === StatusCode.SUCCESS && saveRes.data.data === true) {
+            TimeZoneUtil.saveTimeZone(deviceTimeZone);
+          }
+        });
+      })
+      .catch(() => {
+        // 网络异常不阻断登录，本地保持跟随设备时区
+      })
+      .then(() => undefined);
+};
 const login = () => {
   let loginPhone: Promise<number> = seenAxios<R<number>>({
     ...API_PUBLIC.loginPhone,
@@ -153,6 +190,9 @@ const login = () => {
     throw new Error(res.statusText);
   });
   return loginPhone.then((userId) => {
+    // 登录成功后先同步设备/用户时区，再进入后续页面
+    return syncTimeZoneAfterLogin().then(() => userId);
+  }).then((userId) => {
     seenAxios<R<Record<number, BasicInfo>>>({
       ...API_LOGIN.userIdToBasicInfo,
       data: [userId],

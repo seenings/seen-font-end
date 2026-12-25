@@ -52,28 +52,31 @@ const TIMEZONE_OFFSET_PATTERN = /([zZ]|[+-]\d{2}:?\d{2})$/;
 
 export class DateUtil {
   /**
-   * 根据当前时间获取字符串，分钟
-   * @param date  日期时间
+   * 根据当前时间获取字符串，分钟（服务端时间字符串会按 UTC 约定解析后再计算相对时间）
+   * @param date  日期时间（Date 或服务端时间字符串）
    * @return 字符串
    */
-  static fromNowByMinute(date: Date): string {
-    return dayjs(date).fromNow();
+  static fromNowByMinute(date: Date | string | number): string {
+    // 统一解析：带偏移按绝对时刻，无偏移按 UTC，避免服务端 UTC 字符串被浏览器当本地时间
+    return dayjs(DateUtil.parseServerDateTime(date)).fromNow();
   }
 
   /**
-   * 根据日期获取中国日期时间
-   * @param date  日期时间
+   * 根据日期获取中国日期时间（服务端时间字符串会按 UTC 约定解析后按本地时区展示）
+   * @param date  日期时间（Date 或服务端时间字符串）
    */
-  static dateToChinenseDateTime(date: Date): string {
-    return dayjs(date).format("YYYY年M月D日 H时m分s秒");
+  static dateToChinenseDateTime(date: Date | string | number): string {
+    return dayjs(DateUtil.parseServerDateTime(date)).format("YYYY年M月D日 H时m分s秒");
   }
 
   /**
    * 根据日期获取中国日期
-   * @param date 日期时间
+   * @param date 日期时间（Date 或服务端时间字符串；纯日期字符串按本地日历日解析）
    */
-  static dateToChinenseDate(date: Date): string {
-    return dayjs(date).format("YYYY年M月D日");
+  static dateToChinenseDate(date: Date | string | number): string {
+    // 纯日期字符串不做 UTC 换算，避免负偏移时区显示成前一天
+    const parsed = typeof date === "string" ? DateUtil.parseDateOnly(date) : DateUtil.parseServerDateTime(date);
+    return dayjs(parsed).format("YYYY年M月D日");
   }
 
   /**
@@ -194,5 +197,32 @@ export class DateUtil {
     const pad = (value: number) => `${value}`.padStart(2, "0");
     // 用本地字段拼接，避免 toISOString 在东八区把日期减一天
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  /**
+   * 解析纯日期（YYYY-MM-DD）为本地零点的 Date；非纯日期字符串与 Date 走通用解析。
+   * <p>
+   * 禁止直接 {@code new Date("1999-01-01")}：ISO 纯日期按 UTC 解析，美洲等负偏移时区会变成前一天。
+   *
+   * @param value 纯日期字符串（YYYY-MM-DD）或时间值
+   * @returns 解析后的 Date
+   */
+  static parseDateOnly(value: string | Date): Date {
+    // Date 直接拷贝，避免外部修改引用
+    if (value instanceof Date) {
+      return new Date(value.getTime());
+    }
+    // 去空白后为空按非法日期处理
+    const text = (value ?? "").trim();
+    if (!text) {
+      return new Date(NaN);
+    }
+    // 非纯日期（带时间/偏移）按绝对时刻规则解析
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      return DateUtil.parseServerDateTime(text);
+    }
+    // 拆分年月日并按本地零点构造，避免跨时区少一天
+    const [year, month, day] = text.split("-").map(Number);
+    return DateUtil.createLocalDate(year, month, day);
   }
 }

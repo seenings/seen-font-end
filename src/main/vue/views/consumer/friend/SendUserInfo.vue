@@ -97,7 +97,7 @@
         >{{ ApplyStatus.key(ApplyStatus["已通过好友请求"]) }}
         </van-col>
         <van-col :span="10" class="seen-font-smaller"
-        >{{ DateUtil.dateToChinenseDateTime(applyContent.agreeTime) }}
+        >{{ TimeZoneUtil.formatDateTime(applyContent.agreeTime) }}
         </van-col>
       </van-row>
       <van-row
@@ -108,7 +108,7 @@
         >{{ ApplyStatus.key(ApplyStatus["请求被拒绝"]) }}
         </van-col>
         <van-col :span="10" class="seen-font-smaller"
-        >{{ DateUtil.dateToChinenseDateTime(applyContent.refuseTime) }}
+        >{{ TimeZoneUtil.formatDateTime(applyContent.refuseTime) }}
         </van-col>
       </van-row>
       <van-row
@@ -119,7 +119,7 @@
         >{{ ApplyStatus.key(ApplyStatus["过期自动拒绝"]) }}
         </van-col>
         <van-col :span="10" class="seen-font-smaller"
-        >{{ DateUtil.dateToChinenseDateTime(new Date()) }}
+        >{{ TimeZoneUtil.formatDateTime(new Date()) }}
         </van-col>
       </van-row>
       <seen-blank-row/>
@@ -133,14 +133,14 @@
         >{{ ApplyStatus.key(ApplyStatus["被请求方查看了申请"]) }}
         </van-col>
         <van-col :span="10" class="seen-font-smaller"
-        >{{ DateUtil.dateToChinenseDateTime(applyContent.lookTime) }}
+        >{{ TimeZoneUtil.formatDateTime(applyContent.lookTime) }}
         </van-col>
       </van-row>
       <seen-blank-row/>
       <van-row>
         <van-col :span="14">发出申请</van-col>
         <van-col :span="10" class="seen-font-smaller"
-        >{{ DateUtil.dateToChinenseDateTime(applyContent.sendTime) }}
+        >{{ TimeZoneUtil.formatDateTime(applyContent.sendTime) }}
         </van-col>
       </van-row>
       <seen-blank-row/>
@@ -185,7 +185,7 @@ import type {UserMainInfo} from "../../../../ts/model/consumer/user-info/UserMai
 import type {R} from "../../../../ts/model/sys/api-result.ts";
 import {StatusCode} from "../../../../ts/model/sys/api-result.ts";
 import {PathEnum, router, SeenRouterUtils} from "../../../../ts/router";
-import {DateUtil} from "../../../../ts/util/date-util.ts";
+import {TimeZoneUtil} from "../../../../ts/util/time-zone-util.ts";
 import {Education} from "../../../../ts/model/consumer/school/Education.ts";
 
 const route = useRoute();
