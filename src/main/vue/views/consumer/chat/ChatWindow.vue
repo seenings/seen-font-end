@@ -749,7 +749,8 @@ const updateLocalIdToHistoryIdMap = (rawHistoryIds: Array<number | string>, from
           contentType: contentType,
           text: "",
           file: null,
-          sendTime: new Date(remoteChatMessage.sendTime),
+          // 服务端时间为 UTC 语义，统一走工具解析，避免带偏移/无偏移字符串被浏览器按本地时区误读
+          sendTime: DateUtil.parseServerDateTime(remoteChatMessage.sendTime),
           loading: needFetchContent,
           loadFailed: false,
         };
