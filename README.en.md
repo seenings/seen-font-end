@@ -88,7 +88,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 
 1. The version number is read from the local `.env.secret.txt` variable `SEEN_VERSION` and written into `package.json`;
 2. Node uses the version bundled with the IDE; see "Environment Prerequisites" in [HELP.md](HELP.md) for the exact path;
-3. GitHub Pages deployment is handled by `.github/workflows/github-pages.yml`; npm publishing is described in Section 5 of [HELP.md](HELP.md).
+3. npm publishing is handled by `.github/workflows/npm-publish.yml`; see Section 5 of [HELP.md](HELP.md) for the steps.
 
 ## 6 Documentation Navigation
 
