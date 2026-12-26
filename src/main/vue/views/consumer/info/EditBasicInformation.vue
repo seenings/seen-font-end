@@ -324,6 +324,7 @@
         呢称
         <van-field
             id="edit-alias-name"
+            autocomplete="off"
             v-model="editBasicInformation.aliasName"
             maxlength="20"
             name="aliasName"
@@ -570,6 +571,7 @@
         公司
         <van-field
             id="edit-work-company"
+            autocomplete="off"
             v-model="editEducationAndWork.workCompany"
             maxlength="40"
             name="workCompany"

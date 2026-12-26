@@ -69,7 +69,7 @@ const uploadFile = (e: Event) => {
 <template>
   <van-row>
     <van-col :span="24">
-      <input id="test-multi-upload-file" name="uploadFiles" type="file" multiple @change="uploadFile" />
+      <input id="test-multi-upload-file" name="uploadFiles" type="file" multiple autocomplete="off" @change="uploadFile" />
     </van-col>
   </van-row>
   <van-row>

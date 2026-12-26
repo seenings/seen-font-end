@@ -47,6 +47,10 @@ export const ensureFormFieldIdentity = (
   if (!field.name) {
     field.name = name;
   }
+  // 浏览器自动填充识别到 id/name 时要求必须有 autocomplete，缺失时统一补 off 避免 Issues 告警
+  if (!field.autocomplete) {
+    field.autocomplete = "off";
+  }
   return true;
 };
 

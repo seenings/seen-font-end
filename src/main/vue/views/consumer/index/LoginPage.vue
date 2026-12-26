@@ -9,6 +9,7 @@
         <van-field
             id="login-phone"
             v-model="data.phone"
+            autocomplete="tel"
             :disabled="!data.sendCodeBefore"
             label="手机号"
             name="phone"
@@ -17,6 +18,7 @@
         />
         <van-field
             id="login-sms-code"
+            autocomplete="one-time-code"
             v-if="false"
             v-model="data.smsCode"
             :disabled="data.sendCodeBefore"

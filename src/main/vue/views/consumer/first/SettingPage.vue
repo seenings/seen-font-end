@@ -162,6 +162,7 @@
   >
     <van-field
         id="custom-time-zone"
+        autocomplete="off"
         v-model="customTimeZone"
         label="时区名"
         name="customTimeZone"
