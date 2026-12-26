@@ -40,9 +40,11 @@
     <van-col :span="2" style="opacity: 0">空白列</van-col>
     <van-col :span="20">
       <van-field
+          id="birth-year"
           v-model="birthYear"
           is-link
           label="出生年份"
+          name="birthYear"
           placeholder="选择年份"
           readonly
           @click="onBirthYearPickerClick"

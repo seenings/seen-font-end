@@ -323,8 +323,10 @@
       <van-col span="20">
         呢称
         <van-field
+            id="edit-alias-name"
             v-model="editBasicInformation.aliasName"
             maxlength="20"
+            name="aliasName"
             placeholder="请输入别名"
             show-word-limit
         ></van-field>
@@ -381,6 +383,7 @@
       <van-col span="2" style="opacity: 0">空白列</van-col>
       <van-col span="20">
         <van-stepper
+            v-form-field="{id: 'edit-basic-stature', name: 'stature'}"
             v-model="editBasicInformation.stature"
             :button-size="width / 8"
             :default-value="editBasicInformation.sex[0] === 1 ? 170 : 160"
@@ -420,6 +423,7 @@
       <van-col span="2" style="opacity: 0">空白列</van-col>
       <van-col span="20">
         <van-stepper
+            v-form-field="{id: 'edit-basic-weight', name: 'weight'}"
             v-model="editBasicInformation.weight"
             :button-size="width / 8"
             :default-value="editBasicInformation.sex[0] === 1 ? 69 : 59"
@@ -565,8 +569,10 @@
       <van-col span="20">
         公司
         <van-field
+            id="edit-work-company"
             v-model="editEducationAndWork.workCompany"
             maxlength="40"
+            name="workCompany"
             placeholder="请输入公司名"
             show-word-limit
         ></van-field>
@@ -589,6 +595,7 @@
 import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {showToast} from "vant";
 import {onMounted, reactive, ref} from "vue";
+import {vFormField} from "../../../../ts/util/form-field-util";
 import {useRouter} from "vue-router";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 import {AJAX} from "../../../../ts/config";

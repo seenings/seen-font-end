@@ -23,11 +23,13 @@
       <van-row title="介绍内容">
         <van-col :span="24">
           <van-field
+              id="person-introduce-content"
               v-model="content"
               :placeholder="'请输入' + personIntroduce.introduceTitle"
               autosize
               label=""
               maxlength="800"
+              name="personIntroduceContent"
               rows="5"
               show-word-limit
               style="white-space: pre-wrap; text-align: left"

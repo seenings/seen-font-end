@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import {showImagePreview, showNotify} from "vant";
-import {computed, reactive, ref, watch} from "vue";
+import {computed, reactive, ref, useId, watch} from "vue";
 
 import type {PhotoContent} from "../../../../ts/model/consumer/photo/file.ts";
 import photoService from "../../../../ts/service/cosumer/photo/photo-service";
@@ -296,6 +296,8 @@ const texts = computed<string[]>(() => {
   });
 });
 const fileInput = ref<HTMLInputElement>();
+// 隐藏文件选择框的全局唯一 id：组件可能同页多实例，用 useId 避免重复
+const fileInputId = `seen-photo-upload-${useId()}`;
 const onClickPhotograph = () => {
   let element = fileInput.value as HTMLInputElement;
   element.click();
@@ -453,9 +455,11 @@ const onClickPhotograph = () => {
     <van-col :style="widthAndHeight" style="margin: 0 8px 8px 0">
       <van-row :style="widthAndHeight" style="position: absolute">
         <input
+            :id="fileInputId"
             v-show="false"
             ref="fileInput"
             :multiple="prop.max > 1"
+            name="seenPhotoFile"
             placeholder="请上传图片"
             type="file"
             @change="onUploadPhoto"

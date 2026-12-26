@@ -7,13 +7,16 @@
     <van-col span="24">
       <van-row>
         <van-field
+            id="login-phone"
             v-model="data.phone"
             :disabled="!data.sendCodeBefore"
             label="手机号"
+            name="phone"
             placeholder="请输入手机号"
             required
         />
         <van-field
+            id="login-sms-code"
             v-if="false"
             v-model="data.smsCode"
             :disabled="data.sendCodeBefore"
@@ -22,6 +25,7 @@
             clearable
             label="短信验证码"
             maxlength="6"
+            name="smsCode"
             required
         >
           <template #button>
