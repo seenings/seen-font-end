@@ -4,6 +4,7 @@ import {showImagePreview} from "vant";
 import {computed, onMounted, reactive, ref, watch} from "vue";
 import {ContentType, type ContentTypeValue} from "../../ts/model/consumer/chat/chat.ts";
 import PhotoUtil from "../../ts/util/consumer/photo/photo-util.ts";
+import {MediaUtil} from "../../ts/util/media-util.ts";
 
 const {width} = useViewportSize();
 const fontHeight = ref(22.5);
@@ -77,19 +78,9 @@ watch(voiceFile, (newVal) => {
 })
 
 const urlToSeconds = (voiceUrl: string) => {
-  navigator.mediaDevices.getUserMedia({audio: true}).then(() => {
-    const audioContext = new AudioContext();
-    return fetch(voiceUrl).then(res => {
-      return res.arrayBuffer()
-    }).then(arrayBuffer => {
-      return audioContext.decodeAudioData(arrayBuffer);
-    }).then(audioBuffer => {
-      // 获取音频的时长
-      const duration = audioBuffer.duration;
-      const durationByCeil = Math.ceil(duration);
-      voice.seconds = durationByCeil;
-      return durationByCeil;
-    });
+  // 仅解码音频获取时长，无需申请麦克风权限（原实现调用 getUserMedia 会在非 HTTPS 环境崩溃并弹授权）
+  MediaUtil.audioDurationFromUrl(voiceUrl).then((seconds) => {
+    voice.seconds = seconds;
   });
 }
 onMounted(() => {

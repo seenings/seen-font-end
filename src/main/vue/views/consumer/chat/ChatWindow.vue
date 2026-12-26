@@ -222,6 +222,7 @@ import seenAxios from "../../../../ts/http/seen-axios.ts";
 import type {PhotoContent} from "../../../../ts/model/consumer/photo/file.ts";
 import photoService from "../../../../ts/service/cosumer/photo/photo-service";
 import PhotoUtil from "../../../../ts/util/consumer/photo/photo-util.ts";
+import {MediaUtil} from "../../../../ts/util/media-util.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
 
@@ -252,6 +253,10 @@ const historyIdToRemoteChatMessageMap = ref<Record<number, RemoteChatMessage>>(
 const valueType: Ref<number> = ref<ContentTypeValue>(ContentType.TEXT);
 // 预先设置一个变量来存MediaRecorder实例
 let mediaRecorder: MediaRecorder;
+// 保存当前麦克风流引用，停止/出错/离开页面时释放设备
+let mediaStream: MediaStream | null = null;
+// 是否正在申请麦克风（防止重复点击并发创建多个录音器）
+const startingVoice = ref(false);
 const audioFile = ref<File>();
 let currentVoice: Voice = {
   id: 0,
@@ -354,10 +359,23 @@ const uploadPhoto = (file: File): Promise<number> => {
 };
 
 const onVoiceStart = () => {
+  // 前置能力检测：非 HTTPS 环境 navigator.mediaDevices 为 undefined，直接访问会抛同步 TypeError
+  const support = MediaUtil.checkRecordingSupport();
+  if (!support.supported) {
+    showDialog({message: support.message});
+    return;
+  }
+  // 正在申请或已在录音时忽略重复点击
+  if (recording.value || startingVoice.value) {
+    return;
+  }
+  startingVoice.value = true;
   navigator.mediaDevices
       .getUserMedia({audio: true})
       .then((stream: MediaStream) => {
-        let chunks: Blob[];
+        let chunks: Blob[] = [];
+        // 记录流引用，供停止/异常时释放麦克风
+        mediaStream = stream;
         mediaRecorder = new MediaRecorder(stream);
         // 录音开始事件监听（即调用 mediaRecorder.start()时会触发该事件）
         mediaRecorder.onstart = () => {
@@ -375,17 +393,31 @@ const onVoiceStart = () => {
           console.log('耗时' + e.timeStamp)
         };
         mediaRecorder.onerror = () => {
+          // 录音异常时复位状态并释放麦克风
           recordingStartedAt.value = 0;
+          recording.value = false;
+          MediaUtil.stopStream(mediaStream);
+          mediaStream = null;
         };
         // 录音结束事件监听，发生在mediaRecorder.stop()和 mediaRecorder.ondataavailable 调用后
         mediaRecorder.onstop = () => {
+          // 无论成功与否先释放麦克风占用
+          MediaUtil.stopStream(mediaStream);
+          mediaStream = null;
+          // 未采集到有效数据（如刚启动即停止或中途异常）时不上传空文件
+          if (chunks.length === 0) {
+            recordingStartedAt.value = 0;
+            return;
+          }
           // 获取到录音的blob
           const blob: Blob = new Blob(chunks, {type: "audio/webm;codecs=opus"});
           //  将blob转换为file对象，名字可以自己改，一般用于需要将文件上传到后台的情况
           audioFile.value = new File([blob], "chat-record.webm");
           // 将blob转换为地址，一般用于页面上面的回显，这个url可以直接被 audio 标签使用
           const audioUrl = URL.createObjectURL(blob);
+          // 先取录音时长再复位计时，避免复位后时长为 0
           const seconds = recordingSeconds.value;
+          recordingStartedAt.value = 0;
           //2-10的空格
           let blankText = "  ";
           for (let i = 3; i < seconds && i < 10; i++) {
@@ -417,14 +449,22 @@ const onVoiceStart = () => {
             });
           });
         };
-      })
-      .catch((e) => {
-        console.error(e)
-        showDialog({message: "非安全模式下录音功能不支持"});
-      })
-      .finally(() => {
+        // 开始录音，状态与实际录制同步（原实现又在 finally 里重复 start，导致二次启动报错）
         mediaRecorder.start(60 * 1000);
         recording.value = true;
+      })
+      .catch((e) => {
+        console.error(e);
+        // 申请或初始化失败时复位状态并释放可能已拿到的麦克风流
+        recording.value = false;
+        recordingStartedAt.value = 0;
+        MediaUtil.stopStream(mediaStream);
+        mediaStream = null;
+        showDialog({message: MediaUtil.describeRecordingError(e)});
+      })
+      .finally(() => {
+        // 仅清除「申请中」标记，不再触碰 mediaRecorder
+        startingVoice.value = false;
       });
 };
 const onClickRecord = () => {
@@ -435,7 +475,10 @@ const onClickRecord = () => {
   }
 };
 const onVoiceEnd = () => {
-  mediaRecorder.stop();
+  // 仅录音器存在且处于录制状态才 stop，避免未初始化或重复停止抛异常
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.stop();
+  }
   recording.value = false;
 };
 const localChatMessages = ref<LocalChatMessage[]>([]);
@@ -1149,6 +1192,14 @@ eventSourceByTwoChat.onmessage = function (event) {
 // 组件卸载时关闭 SSE，避免反复进出聊天页累积多条连接导致消息重复推送
 onUnmounted(() => {
   eventSourceByTwoChat.close();
+  // 离开页面时若仍在录音，停止录音器并释放麦克风，避免后台占用与卸载后继续上传
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.onstop = null;
+    mediaRecorder.stop();
+  }
+  MediaUtil.stopStream(mediaStream);
+  mediaStream = null;
+  recording.value = false;
   // 清理尚未触发的自动解读定时器，避免离开页面后继续请求
   if (autoInterpretTimer !== null) {
     clearTimeout(autoInterpretTimer);
