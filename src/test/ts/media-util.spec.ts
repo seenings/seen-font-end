@@ -104,4 +104,28 @@ describe("media-util 录音异常兜底", () => {
     await expect(MediaUtil.audioDurationFromUrl("blob:demo")).resolves.toBe(0);
     expect(close).toHaveBeenCalledTimes(1);
   });
+
+  it("audioExtension 按容器推断扩展名且不被 codecs=opus 误判", () => {
+    expect(MediaUtil.audioExtension("audio/webm;codecs=opus")).toBe("webm");
+    expect(MediaUtil.audioExtension("audio/mp4")).toBe("m4a");
+    expect(MediaUtil.audioExtension("audio/ogg;codecs=opus")).toBe("ogg");
+    expect(MediaUtil.audioExtension("audio/mpeg")).toBe("mp3");
+    expect(MediaUtil.audioExtension("")).toBe("webm");
+  });
+
+  it("audioFileFromBlob 保留音频 MIME 并按真实容器命名", () => {
+    const webm = MediaUtil.audioFileFromBlob(new Blob([new Uint8Array([1, 2])], {type: "audio/webm;codecs=opus"}));
+    expect(webm.type).toBe("audio/webm;codecs=opus");
+    expect(webm.name).toBe("chat-record.webm");
+    const mp4 = MediaUtil.audioFileFromBlob(new Blob([new Uint8Array([1, 2])], {type: "audio/mp4"}));
+    expect(mp4.type).toBe("audio/mp4");
+    expect(mp4.name).toBe("chat-record.m4a");
+  });
+
+  it("audioFileFromBlob 将 video/webm 与 octet-stream 收敛为 audio/webm", () => {
+    expect(MediaUtil.audioFileFromBlob(new Blob([new Uint8Array([1])], {type: "video/webm"})).type).toBe("audio/webm");
+    expect(MediaUtil.audioFileFromBlob(new Blob([new Uint8Array([1])], {type: "application/octet-stream"})).type).toBe("audio/webm");
+    expect(MediaUtil.audioFileFromBlob(new Blob([new Uint8Array([1])], {type: "video/mp4"})).type).toBe("audio/mp4");
+    expect(MediaUtil.audioFileFromBlob(new Blob([new Uint8Array([1])], {type: "video/mp4"})).name).toBe("chat-record.m4a");
+  });
 });

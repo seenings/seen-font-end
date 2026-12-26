@@ -226,6 +226,7 @@ import type {PhotoContent} from "../../../../ts/model/consumer/photo/file.ts";
 import photoService from "../../../../ts/service/cosumer/photo/photo-service";
 import PhotoUtil from "../../../../ts/util/consumer/photo/photo-util.ts";
 import {MediaUtil} from "../../../../ts/util/media-util.ts";
+import {VoiceUtil} from "../../../../ts/util/voice-util.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
 
@@ -412,10 +413,11 @@ const onVoiceStart = () => {
             recordingStartedAt.value = 0;
             return;
           }
-          // 获取到录音的blob
-          const blob: Blob = new Blob(chunks, {type: "audio/webm;codecs=opus"});
-          //  将blob转换为file对象，名字可以自己改，一般用于需要将文件上传到后台的情况
-          audioFile.value = new File([blob], "chat-record.webm");
+          // 获取到录音的blob：按浏览器实际录制 MIME 封装（Chrome 为 webm/opus，Safari 为 mp4），硬编码 webm 会导致部分浏览器无法播放
+          const recordedType = mediaRecorder.mimeType || "audio/webm";
+          const blob: Blob = new Blob(chunks, {type: recordedType});
+          // 将blob转换为file对象，扩展名与真实容器一致，便于浏览器与服务端正确识别
+          audioFile.value = MediaUtil.audioFileFromBlob(blob);
           // 将blob转换为地址，一般用于页面上面的回显，这个url可以直接被 audio 标签使用
           const audioUrl = URL.createObjectURL(blob);
           // 先取录音时长再复位计时，避免复位后时长为 0
@@ -836,12 +838,19 @@ const updateLocalIdToHistoryIdMap = (rawHistoryIds: Array<number | string>, from
                 updateLocalChatMessageByRemoteId(localChatMessage);
                 return;
               }
-              fetch(new URL(url))
-                  .then((response) => response.blob()) // 返回Blob对象表示文件内容
+              // 语音静态资源受令牌拦截器保护：相对地址需要补 base 并追加 seen-token 查询参数（与照片一致）
+              const voiceUrl = VoiceUtil.withTokenQuery(url, envService.getClientTokenName(), envService.getClientToken());
+              fetch(voiceUrl)
+                  .then((response) => {
+                    // 401/404 等非 2xx 响应体是错误 JSON，不能当音频内容，否则会出现「能点播放但没声音」
+                    if (!response.ok) {
+                      throw new Error(`语音文件下载失败：${response.status}`);
+                    }
+                    return response.blob(); // 返回Blob对象表示文件内容
+                  })
                   .then((blob) => {
-                    // 创建File对象并指定文件名
-                    // 更新本地聊天记录
-                    localChatMessage.file = new File([blob], "filename.txt");
+                    // 保留响应 MIME 类型创建 File，避免 blob URL 无类型导致无法播放
+                    localChatMessage.file = MediaUtil.audioFileFromBlob(blob);
                     localChatMessage.loading = false;
                     updateLocalChatMessageByRemoteId(localChatMessage);
                   })
