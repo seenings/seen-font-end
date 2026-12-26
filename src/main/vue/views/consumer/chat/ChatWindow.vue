@@ -462,6 +462,10 @@ const onVoiceStart = () => {
             sendTime: new Date(),
           };
           localChatMessages.value.push(localChatMessage);
+          // 录音消息高度随秒数变化，渲染完成后滚动到底部显示最新一条
+          nextTick(() => {
+            onChatRecordListEndChange();
+          });
           //清理聊天框
           onInputClear();
           //上传录音
@@ -470,6 +474,9 @@ const onVoiceStart = () => {
             sendVoiceMessage(res).then((remoteId: number) => {
               // 收敛乐观消息：若 SSE 已推送同 ID 则丢弃本地那条，避免重复显示
               finalizeOptimisticMessage(localChatMessage, remoteId);
+              nextTick(() => {
+                onChatRecordListEndChange();
+              });
               historyIdToRemoteChatMessage([remoteId]);
             });
           });
