@@ -87,8 +87,8 @@
 ## 5 版本与发布规范
 
 1. 版本号统一由本地 `.env.secret.txt` 读取 `SEEN_VERSION` 环境变量写入 `package.json`；
-2. Node 使用 IDE 内置版本，具体路径见 [HELP.md](HELP.md)「环境前置配置」；
-3. npm 包发布由 `.github/workflows/npm-publish.yml` 完成，操作步骤见 [HELP.md](HELP.md) 第五节。
+2. Node 使用 IDE 内置版本，具体路径见 [HELP.md](HELP.md)「本地开发与构建（一键执行）」；
+3. npm 包发布由 `.github/workflows/npm-publish.yml` 完成，操作步骤见 [HELP.md](HELP.md) 第三节。
 
 ## 6 文档导航
 
@@ -96,7 +96,7 @@
 |---|---|
 | [README.md](README.md) | 项目介绍（简体中文，本文件） |
 | [README.en.md](README.en.md) | Project introduction (English) |
-| [HELP.md](HELP.md) | 操作运维手册：环境前置、本地开发与构建、版本迭代、Git 发布、NPM 发布命令 |
+| [HELP.md](HELP.md) | 操作运维手册：一键本地开发与构建、Git 提交与打标签、NPM 发布命令 |
 | [Vite 配置参考](https://vitejs.dev/config/) | Vite 官方配置文档 |
 
 ---

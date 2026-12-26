@@ -87,8 +87,8 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 ## 5 Versioning and Release Conventions
 
 1. The version number is read from the local `.env.secret.txt` variable `SEEN_VERSION` and written into `package.json`;
-2. Node uses the version bundled with the IDE; see "Environment Prerequisites" in [HELP.md](HELP.md) for the exact path;
-3. npm publishing is handled by `.github/workflows/npm-publish.yml`; see Section 5 of [HELP.md](HELP.md) for the steps.
+2. Node uses the version bundled with the IDE; see "Local Development and Build (One-Click)" in [HELP.md](HELP.md) for the exact path;
+3. npm publishing is handled by `.github/workflows/npm-publish.yml`; see Section 3 of [HELP.md](HELP.md) for the steps.
 
 ## 6 Documentation Navigation
 
@@ -96,7 +96,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 |---|---|
 | [README.md](README.md) | 项目介绍（简体中文） |
 | [README.en.md](README.en.md) | Project introduction (English, this file) |
-| [HELP.md](HELP.md) | Operations manual: environment prerequisites, local dev and build, version iteration, Git release, npm publish commands |
+| [HELP.md](HELP.md) | Operations manual: one-click local dev and build, Git commit and tagging, npm publish commands |
 | [Vite Configuration Reference](https://vitejs.dev/config/) | Official Vite configuration docs |
 
 ---
