@@ -31,10 +31,9 @@ Get-Content -Encoding UTF8 D:\Users\CXH\data\secret\.env.secret.txt | ForEach-Ob
 
 ### 2. 将 IDE 内置 Node 加入 PATH 并校验
 
-Node 使用 IntelliJ IDEA 内置版本（版本号按本机实际安装调整）：
-
 ```powershell
-$env:PATH += ';' + $env:USERPROFILE + '\AppData\Roaming\JetBrains\IntelliJIdea2026.3\node\versions\26.13.1\'
+# Node 使用 IntelliJ IDEA 内置版本（版本号按本机实际安装调整）：
+$env:PATH += ';' + $env:USERPROFILE + '\AppData\Roaming\JetBrains\IntelliJIdea2026.3\node\versions\26.15.1\'
 npm -v
 Write-Output "SEEN_VERSION=$env:SEEN_VERSION"
 ```
@@ -50,37 +49,36 @@ cd ~\IdeaProjects\seenings\seen-font-end
 ### 1. 安装依赖
 
 ```powershell
-npm install
+npm install;
 ```
 
-### 2. 本地热更新开发
+### 2. 单元测试（Vitest）
 
 ```powershell
-npm run dev
+npm test;
+```
+
+> 说明：`package.json` 已定义 `test` 脚本（`vitest run`），也可直接调用 `npx vitest run`；用例默认运行在 node 环境（见 `vitest.config.ts`），无需安装 jsdom。
+
+### 3. 本地热更新开发
+
+```powershell
+npm run dev;
 ```
 
 > 说明：开发服务端口 `8101`，`/seen` 代理到后端 `http://[::1]:10082`（见 `vite.config.ts`）。
 
-### 3. 生产打包
+### 4. 生产打包
 
 ```powershell
-npm run build
+npm run build;
 ```
 
-### 4. 预览构建产物
+### 5. 预览构建产物
 
 ```powershell
-npm run preview
+npm run preview;
 ```
-
-### 5. 单元测试（Vitest）
-
-```powershell
-npm test
-```
-
-> 说明：`package.json` 已定义 `test` 脚本（`vitest run`），也可直接调用 `npx vitest run`；用例默认运行在 node 环境（见
-> `vitest.config.ts`），无需安装 jsdom。
 
 ## 三、日常开发版本迭代
 
@@ -88,13 +86,13 @@ npm test
 
 ```powershell
 if ([string]::IsNullOrWhiteSpace($env:SEEN_VERSION)) { throw 'SEEN_VERSION 未设置' }
-npm pkg set "version=$env:SEEN_VERSION"
+npm pkg set "version=$env:SEEN_VERSION";
 ```
 
 ### 2. 校验写入结果
 
 ```powershell
-npm pkg get version
+npm pkg get version;
 ```
 
 > 说明：README 中不再硬编码版本号，统一以 `package.json` 的 `version` 字段为准。
@@ -104,27 +102,27 @@ npm pkg get version
 ### 1. 提交代码变更
 
 ```powershell
-git add .
-git commit -m "时区适配；#110"
+git add .;
+git commit -m "时区适配；#110";
 ```
 
 ### 2. 拉取主线并变基
 
 ```powershell
-git pull origin main --rebase
+git pull origin main --rebase;
 ```
 
 ### 3. 创建版本标签
 
 ```powershell
-git tag -a "v$env:SEEN_VERSION" -m "发布版本$env:SEEN_VERSION"
+git tag -a "v$env:SEEN_VERSION" -m "发布版本$env:SEEN_VERSION";
 ```
 
 ### 4. 推送标签与开发分支
 
 ```powershell
-git push origin "v$env:SEEN_VERSION"
-git push origin dev_chixh
+git push origin "v$env:SEEN_VERSION";
+git push origin dev_chixh;
 ```
 
 > 说明：推送 `v*` 标签会自动触发 GitHub Actions 的 npm 发布任务；推送到 `main` 分支会自动触发 GitHub Pages 部署（见第五节）。
@@ -146,8 +144,7 @@ git push origin dev_chixh
 git push origin "v$env:SEEN_VERSION"
 ```
 
-前置条件：在仓库 **Settings → Secrets and variables → Actions** 中配置 `NPM_TOKEN`（npm 官网生成的 Automation / Publish 类型
-Token）。
+前置条件：在仓库 **Settings → Secrets and variables → Actions** 中配置 `NPM_TOKEN`（npm 官网生成的 Automation / Publish 类型 Token）。
 
 ### 2. 手动补发
 
