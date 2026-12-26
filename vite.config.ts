@@ -22,7 +22,8 @@ export default defineConfig({
         vueJsx(),
         Pages({
             dirs: 'src/main/vue/views', // 需要生成路由的文件目录
-            exclude: ['**/components/*.vue'], // 排除在外的目录
+            // 排除组件目录以及 404 页面（PageNotFound 在路由入口中作为通配兜底路由显式引入，不再自动生成路由，避免静态/动态重复导入告警）
+            exclude: ['**/components/*.vue', '**/PageNotFound.vue'],
         })
     ],
     server: {
