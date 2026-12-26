@@ -384,7 +384,7 @@
       <van-col span="2" style="opacity: 0">空白列</van-col>
       <van-col span="20">
         <van-stepper
-            v-form-field="{id: 'edit-basic-stature', name: 'stature'}"
+            ref="statureStepperRef"
             v-model="editBasicInformation.stature"
             :button-size="width / 8"
             :default-value="editBasicInformation.sex[0] === 1 ? 170 : 160"
@@ -424,7 +424,7 @@
       <van-col span="2" style="opacity: 0">空白列</van-col>
       <van-col span="20">
         <van-stepper
-            v-form-field="{id: 'edit-basic-weight', name: 'weight'}"
+            ref="weightStepperRef"
             v-model="editBasicInformation.weight"
             :button-size="width / 8"
             :default-value="editBasicInformation.sex[0] === 1 ? 69 : 59"
@@ -596,8 +596,7 @@
 <script lang="ts" setup>
 import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {showToast} from "vant";
-import {onMounted, reactive, ref} from "vue";
-import {vFormField} from "../../../../ts/util/form-field-util";
+import {nextTick, onMounted, reactive, ref, watch} from "vue";
 import {useRouter} from "vue-router";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 import {AJAX} from "../../../../ts/config";
@@ -729,6 +728,52 @@ interface EditEducationAndWork {
   annualIncomeIndex: string[];
 }
 
+const statureStepperRef = ref<{ $el?: Element } | null>(null);
+const weightStepperRef = ref<{ $el?: Element } | null>(null);
+// 弹窗内步进器按需渲染，打开后给内部 input 补齐 id/name/autocomplete，避免浏览器表单字段告警
+const syncStepperInputAttributes = (
+    stepperRef: { value: { $el?: Element } | null },
+    id: string,
+    name: string
+) => {
+  const root = stepperRef.value?.$el;
+  if (!(root instanceof Element)) {
+    return;
+  }
+  const input = root.querySelector<HTMLInputElement>("input");
+  if (!input) {
+    return;
+  }
+  if (!input.id) {
+    input.id = id;
+  }
+  if (!input.name) {
+    input.name = name;
+  }
+  if (!input.autocomplete) {
+    input.autocomplete = "off";
+  }
+};
+watch(
+    () => showPicker.stature,
+    async (show) => {
+      if (!show) {
+        return;
+      }
+      await nextTick();
+      syncStepperInputAttributes(statureStepperRef, "edit-basic-stature", "stature");
+    }
+);
+watch(
+    () => showPicker.weight,
+    async (show) => {
+      if (!show) {
+        return;
+      }
+      await nextTick();
+      syncStepperInputAttributes(weightStepperRef, "edit-basic-weight", "weight");
+    }
+);
 const showPicker = reactive({
   birthDate: false,
   aliasName: false,
