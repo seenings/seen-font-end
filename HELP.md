@@ -53,30 +53,22 @@ npm run build;
 > - `package.json` 已定义 `test` 脚本（`vitest run`），也可直接调用 `npx vitest run`；用例默认运行在 node 环境（见 `vitest.config.ts`），无需安装 jsdom。
 > - README 中不再硬编码版本号，统一以 `package.json` 的 `version` 字段为准。
 
-## 二、Git 提交、打标签、推送流程
+## 二、Git 提交、打标签、推送流程（一键执行）
 
-### 1. 提交代码变更
+将以下脚本整段复制到 PowerShell 运行一次，即可依次完成：提交代码变更 → 拉取主线并变基 → 创建版本标签 → 推送标签与开发分支。
 
 ```powershell
+# 1. 提交代码变更
 git add .;
 git commit -m "语音文件存储调整；#111";
-```
 
-### 2. 拉取主线并变基
-
-```powershell
+# 2. 拉取主线并变基
 git pull origin main --rebase;
-```
 
-### 3. 创建版本标签
-
-```powershell
+# 3. 创建版本标签
 git tag -a "v$env:SEEN_VERSION" -m "发布版本$env:SEEN_VERSION";
-```
 
-### 4. 推送标签与开发分支
-
-```powershell
+# 4. 推送标签与开发分支
 git push origin "v$env:SEEN_VERSION";
 git push origin dev_chixh;
 ```
