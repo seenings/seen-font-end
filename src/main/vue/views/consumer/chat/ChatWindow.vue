@@ -126,7 +126,8 @@
           <van-icon name="chat-o" size="3rem" @click="changeValueType"/>
         </van-col>
         <van-col span="19">
-          <van-field v-model="currentInputText" style="background-color: ghostwhite"
+          <van-field id="chat-input-text" v-model="currentInputText" name="chatInputText"
+                     style="background-color: ghostwhite"
                      title="输入的文本内容" @keyup.enter="onEnterPress"
           />
         </van-col>
@@ -137,6 +138,7 @@
         </van-col>
         <van-col span="19">
           <van-uploader
+              v-form-field="{id: 'chat-image-file', name: 'chatImage'}"
               v-model="imageFiles"
               :after-read="afterRead"
               :max-count="1"
@@ -186,6 +188,7 @@
 
 <script lang="ts" setup>
 import {computed, nextTick, onMounted, onUnmounted, toRaw, type Ref, ref, watch} from "vue";
+import {vFormField} from "../../../../ts/util/form-field-util";
 import {useRoute, useRouter} from "vue-router";
 
 import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";

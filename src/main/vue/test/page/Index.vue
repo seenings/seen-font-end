@@ -83,7 +83,7 @@ const sendMessage = () => {
 </script>
 
 <template>
-  <input type="file" @change="uploadFile" />
+  <input id="test-upload-file" name="uploadFile" type="file" @change="uploadFile" />
   <label>{{ messages }}</label>
 
   <button @click="sendMessage">模拟发送消息</button>

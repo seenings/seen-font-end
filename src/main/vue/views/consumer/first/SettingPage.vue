@@ -161,8 +161,10 @@
       @confirm="onConfirmCustomTimeZone"
   >
     <van-field
+        id="custom-time-zone"
         v-model="customTimeZone"
         label="时区名"
+        name="customTimeZone"
         placeholder="例如 America/New_York"
     />
   </van-dialog>
