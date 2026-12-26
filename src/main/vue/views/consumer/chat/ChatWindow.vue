@@ -560,20 +560,16 @@ const uploadVoice = (file: File): Promise<number> => {
     }
   });
 };
-const voiceIdToVoice = (
-    voiceIds: number[]
-): Promise<Record<number, string>> => {
-  const config = {
-    ...API_VOICE.voiceIdToUrl,
-    data: voiceIds,
-  };
-  return seenAxios<R<Record<number, string>>>(config).then((res) => {
-    if ((res.data.code) === StatusCode.SUCCESS) {
-      return res.data.data;
-    } else {
-      throw new Error("获取录音文件失败");
-    }
-  });
+// 录音资源地址：参考照片模式，统一走后端文件内容接口并携带令牌
+const voiceIdToResourceUrl = (voiceId: number): string => {
+  if (!voiceId) {
+    return "";
+  }
+  return VoiceUtil.withTokenQuery(
+      API_VOICE.voiceIdToResources.url + "?voiceId=" + voiceId,
+      envService.getClientTokenName(),
+      envService.getClientToken()
+  );
 };
 const textIdToChatText = (
     textIds: number[]
@@ -856,43 +852,28 @@ const updateLocalIdToHistoryIdMap = (rawHistoryIds: Array<number | string>, from
             break;
           case ContentType.VOICE:
             let voiceId = remoteChatMessage.contentId;
-            voiceIdToVoice([voiceId]).then((res) => {
-              let url = res[voiceId];
-              if (!url) {
-                // 没有取到语音地址：按加载失败处理
-                localChatMessage.loading = false;
-                localChatMessage.loadFailed = true;
-                updateLocalChatMessageByRemoteId(localChatMessage);
-                return;
-              }
-              // 语音静态资源受令牌拦截器保护：相对地址需要补 base 并追加 seen-token 查询参数（与照片一致）
-              const voiceUrl = VoiceUtil.withTokenQuery(url, envService.getClientTokenName(), envService.getClientToken());
-              fetch(voiceUrl)
-                  .then((response) => {
-                    // 401/404 等非 2xx 响应体是错误 JSON，不能当音频内容，否则会出现「能点播放但没声音」
-                    if (!response.ok) {
-                      throw new Error(`语音文件下载失败：${response.status}`);
-                    }
-                    return response.blob(); // 返回Blob对象表示文件内容
-                  })
-                  .then((blob) => {
-                    // 保留响应 MIME 类型创建 File，避免 blob URL 无类型导致无法播放
-                    localChatMessage.file = MediaUtil.audioFileFromBlob(blob);
-                    localChatMessage.loading = false;
-                    updateLocalChatMessageByRemoteId(localChatMessage);
-                  })
-                  .catch(() => {
-                    // 语音文件下载失败
-                    localChatMessage.loading = false;
-                    localChatMessage.loadFailed = true;
-                    updateLocalChatMessageByRemoteId(localChatMessage);
-                  });
-            }).catch(() => {
-              // 语音地址查询失败
-              localChatMessage.loading = false;
-              localChatMessage.loadFailed = true;
-              updateLocalChatMessageByRemoteId(localChatMessage);
-            });
+            // 参考照片模式：直接请求后端语音资源接口并携带令牌，响应已由 MinIO 输出
+            const voiceUrl = voiceIdToResourceUrl(voiceId);
+            fetch(voiceUrl)
+                .then((response) => {
+                  // 401/404 等非 2xx 响应体是错误 JSON，不能当音频内容，否则会出现「能点播放但没声音」
+                  if (!response.ok) {
+                    throw new Error(`语音文件下载失败：${response.status}`);
+                  }
+                  return response.blob(); // 返回Blob对象表示文件内容
+                })
+                .then((blob) => {
+                  // 保留响应 MIME 类型创建 File，避免 blob URL 无类型导致无法播放
+                  localChatMessage.file = MediaUtil.audioFileFromBlob(blob);
+                  localChatMessage.loading = false;
+                  updateLocalChatMessageByRemoteId(localChatMessage);
+                })
+                .catch(() => {
+                  // 语音文件下载失败
+                  localChatMessage.loading = false;
+                  localChatMessage.loadFailed = true;
+                  updateLocalChatMessageByRemoteId(localChatMessage);
+                });
             break;
           case ContentType.IMAGE:
             let photoUrl = photoService.photoIdToPhotoUrl(remoteChatMessage.contentId);
