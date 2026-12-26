@@ -456,6 +456,7 @@ const onClickPhotograph = () => {
       <van-row :style="widthAndHeight" style="position: absolute">
         <input
             :id="fileInputId"
+            autocomplete="off"
             v-show="false"
             ref="fileInput"
             :multiple="prop.max > 1"

@@ -48,13 +48,13 @@ const clear = () => {
 </script>
 
 <template>
-  <input id="test-photo-title" v-model="inputTitle" name="photoTitle" />
+  <input id="test-photo-title" v-model="inputTitle" name="photoTitle" autocomplete="off" />
   <button @click="put()">添加</button>
   <h2>{{ title }}</h2>
   <button @click="get()">查询</button>
   <h1>第二个表</h1>
 
-  <input id="test-photo-data" v-model="inputData" name="photoData" />
+  <input id="test-photo-data" v-model="inputData" name="photoData" autocomplete="off" />
   <button @click="putAndGetData()">添加并查询数据</button>
   <h2>{{ queryData }}</h2>
 

@@ -41,6 +41,7 @@
     <van-col :span="20">
       <van-field
           id="birth-year"
+          autocomplete="off"
           v-model="birthYear"
           is-link
           label="出生年份"

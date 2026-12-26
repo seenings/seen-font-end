@@ -126,7 +126,7 @@
           <van-icon name="chat-o" size="3rem" @click="changeValueType"/>
         </van-col>
         <van-col span="19">
-          <van-field id="chat-input-text" v-model="currentInputText" name="chatInputText"
+          <van-field id="chat-input-text" v-model="currentInputText" name="chatInputText" autocomplete="off"
                      style="background-color: ghostwhite"
                      title="输入的文本内容" @keyup.enter="onEnterPress"
           />

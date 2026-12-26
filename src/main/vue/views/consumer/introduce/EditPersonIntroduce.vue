@@ -24,6 +24,7 @@
         <van-col :span="24">
           <van-field
               id="person-introduce-content"
+              autocomplete="off"
               v-model="content"
               :placeholder="'请输入' + personIntroduce.introduceTitle"
               autosize
