@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import {useViewportSize} from "../../ts/util/consumer/viewport-size.ts";
-import {showImagePreview} from "vant";
+import {showImagePreview, showToast} from "vant";
 import {computed, onMounted, reactive, ref, watch} from "vue";
 import {ContentType, type ContentTypeValue} from "../../ts/model/consumer/chat/chat.ts";
 import PhotoUtil from "../../ts/util/consumer/photo/photo-util.ts";
@@ -92,6 +92,7 @@ watch(voiceFile, (newVal) => {
     urlToSeconds(voiceUrl)
   } else {
     voice.seconds = 0;
+    voice.url = "";
   }
 })
 
@@ -117,13 +118,26 @@ const play = (voice: { url: string; seconds: number }) => {
     playing.value = false;
     return
   }
+  if (!voice.url) {
+    showToast("录音尚未加载完成");
+    return;
+  }
   playing.value = true;
   audioElement = new Audio(voice.url);
-  //播放 mp3这个音频对象
-  audioElement.play();
+  // 播放失败（音频损坏/自动播放被拦截）时复位状态并提示，避免一直显示播放中
+  const onPlayFailed = () => {
+    if (!playing.value) {
+      return;
+    }
+    playing.value = false;
+    showToast("录音播放失败");
+  };
+  audioElement.onerror = onPlayFailed;
   audioElement.onended = function () {
     playing.value = false;
   };
+  // play() 返回 Promise，被拒绝时同样需要复位
+  audioElement.play().catch(onPlayFailed);
 };
 const contentToLines = (content: string): boolean => {
   return maxTextLength.value - content?.length >= 0;
