@@ -54,7 +54,7 @@
 
 ### 4.1 类 App 体验（PWA + 视口锁定）
 
-1. `index.html` 声明 `viewport-fit=cover`、`theme-color`、`apple-mobile-web-app-*`、`manifest`、`apple-touch-icon`，添加到主屏幕后以 standalone 全屏运行；
+1. `index.html` 声明 `viewport-fit=cover`、`theme-color`、`apple-mobile-web-app-*`、`manifest`、`favicon.svg`，添加到主屏幕后以 standalone 全屏运行；
 2. 全局锁定视口：`html/body` 禁止整页滚动与回弹（`overflow: hidden` + `overscroll-behavior: none`），`body` 采用 `position: fixed` 防止地址栏收缩带动布局，`#app` 高度取 `100dvh`；
 3. 页面内容统一放进 `.seen-page` 滚动容器（`overscroll-behavior: contain`，滚动不向外传递）；自带固定底栏的页面使用 `.seen-page--fixed` 自行分配高度；
 4. `useViewportSize` 替代 `useWindowSize`：优先读取 `visualViewport`，变化小于 120px 视为地址栏抖动直接忽略，仅屏幕旋转 / 软键盘等大幅变化才更新。

@@ -54,7 +54,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 
 ### 4.1 App-like Experience (PWA + Viewport Lock)
 
-1. `index.html` declares `viewport-fit=cover`, `theme-color`, `apple-mobile-web-app-*`, `manifest`, and `apple-touch-icon`, so the added-to-home-screen app runs full screen in standalone mode;
+1. `index.html` declares `viewport-fit=cover`, `theme-color`, `apple-mobile-web-app-*`, `manifest`, and `favicon.svg`, so the added-to-home-screen app runs full screen in standalone mode;
 2. The viewport is locked globally: `html/body` disallow page-level scrolling and bounce (`overflow: hidden` + `overscroll-behavior: none`), `body` uses `position: fixed` so the collapsing address bar no longer shifts the layout, and `#app` takes `100dvh` as its height;
 3. Page content goes into the `.seen-page` scroll container (`overscroll-behavior: contain`, so scrolling does not chain outward); pages with a fixed bottom bar use `.seen-page--fixed` and allocate their own height;
 4. `useViewportSize` replaces `useWindowSize`: it prefers `visualViewport`, ignores changes smaller than 120px as address-bar jitter, and only updates on large changes such as screen rotation or the soft keyboard.
