@@ -1,0 +1,49 @@
+# npm 发布流水线：推送 v* 标签（或手动触发）校验版本、单测、构建并发布 npm 包；
+# 已存在的版本不会被重复发布。
+name: Publish npm
+
+on:
+  push:
+    tags: [ 'v*' ]
+  # 支持在 Actions 页面手动触发（补发已存在的版本会被 npm 拒绝，不会覆盖）。
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # 同一时间只允许一个发布任务，且不取消进行中的发布，避免重复或半成品。
+    concurrency:
+      group: 'npm-publish'
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          registry-url: 'https://registry.npmjs.org/'
+      # 推送标签时校验标签版本与 package.json 版本一致，避免打错标签发错包。
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          echo "package.json version: $PKG_VERSION, tag version: $TAG_VERSION"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::标签版本($TAG_VERSION)与 package.json 版本($PKG_VERSION)不一致"
+            exit 1
+          fi
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Publish to npm
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

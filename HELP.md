@@ -125,16 +125,15 @@ git push origin "v$env:SEEN_VERSION";
 git push origin dev_chixh;
 ```
 
-> 说明：推送 `v*` 标签会自动触发 GitHub Actions 的 npm 发布任务；推送到 `main` 分支会自动触发 GitHub Pages 部署（见第五节）。
+> 说明：推送 `v*` 标签会自动触发 GitHub Actions 的 npm 发布任务（见第五节）。
 
-## 五、发布流程（GitHub Actions 与 NPM）
+## 五、发布流程（NPM）
 
-发布工作流统一在 `.github/workflows/github-pages.yml` 中定义，包含两个任务：
+发布工作流定义在 `.github/workflows/npm-publish.yml`（`Publish npm`），包含单个 `publish` 任务：
 
-| 任务      | 触发条件                                       | 执行内容                                                                                                          |
-|-----------|------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
-| `deploy`  | 推送到 `main` 分支，或手动 `workflow_dispatch` | `npm install` → `npm test` → `npm run build` → 部署 `./dist` 到 GitHub Pages                                      |
-| `npm_job` | 推送 `v*` 标签，或手动 `workflow_dispatch`     | 校验标签与 `package.json` 版本一致 → `npm install` → `npm test` → `npm run build` → `npm publish --access public` |
+| 触发条件 | 执行内容 |
+|---|---|
+| 推送 `v*` 标签，或手动 `workflow_dispatch` | 校验标签与 `package.json` 版本一致 → `npm install` → `npm test` → `npm run build` → `npm publish --access public` |
 
 ### 1. 自动发布（推荐）
 
@@ -148,7 +147,7 @@ git push origin "v$env:SEEN_VERSION"
 
 ### 2. 手动补发
 
-在 GitHub 仓库 **Actions → Deploy Pages and Publish npm → Run workflow** 手动触发；已发布过的版本 npm 会拒绝重复发布，不会产生覆盖。
+在 GitHub 仓库 **Actions → Publish npm → Run workflow** 手动触发；已发布过的版本 npm 会拒绝重复发布，不会产生覆盖。
 
 ### 3. 本地手动发布（备用）
 

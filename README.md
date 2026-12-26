@@ -88,7 +88,7 @@
 
 1. 版本号统一由本地 `.env.secret.txt` 读取 `SEEN_VERSION` 环境变量写入 `package.json`；
 2. Node 使用 IDE 内置版本，具体路径见 [HELP.md](HELP.md)「环境前置配置」；
-3. GitHub Pages 发布由 `.github/workflows/github-pages.yml` 完成，npm 包发布见 [HELP.md](HELP.md) 第五节。
+3. npm 包发布由 `.github/workflows/npm-publish.yml` 完成，操作步骤见 [HELP.md](HELP.md) 第五节。
 
 ## 6 文档导航
 
