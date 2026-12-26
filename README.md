@@ -69,8 +69,8 @@
 1. 功能默认关闭，可在「设置 → 对话古文解读」中开启或关闭；开启前必须先阅读并同意《对话古文解读隐私保护协议》（Markdown 原文位于 `src/main/resources/chat-interpret-privacy-agreement.md`，随前端打包），协议版本升级后需重新同意；同意时调用 `POST /seen/rest-v1/chat/interpret/agreement/agree` 将同意记录写入服务端时态表 `user_agreement_consent`（`valid_from / valid_to` 保留全量历史，支持时间回溯），进入设置页时通过 `agreed` 接口校验并校准本地状态；协议全文与原有的《转觅隐私保护指引》（`src/main/resources/privacy-security.md`）并列放在「设置 → 隐私与安全」中随时查看；关闭后聊天窗口隐藏「解读」入口，不再自动解读；
 2. 开启后，新消息到达（SSE 实时推送的文字消息或自己新发出的文字消息）会立即在后台自动解读最近文字对话，连续消息自动防抖合并；解读结果按对话内容缓存，弹层打开时直接展示最新结果并随新消息自动刷新，弹层未打开时导航栏「解读」显示未读小红点；弹层位于底部（占屏高 72%，内容区独立滚动），不改动消息列表、输入框与 SSE 连接，打开前自动收起输入法；
 3. 只提交最近 12 条非空文字消息（按时间升序，标注「我 / 对方」），不提交整段历史；对话内容未变化时复用上次结果，「重新解读」强制刷新；
-4. 接口 `POST /seen/rest-v1/chat/interpret/last-dialogue`，后端调用大模型（本地开发为本机 Ollama `qwen3.5:0.8b`，线上为火山方舟 DeepSeek-V4.1-Flash），要求只引用真实古文并标明篇段出处（如《论语·学而》第一则），返回整体解读与逐条古文、出处、白话释义、潜台词；最新一条消息必定纳入逐条解读（后端校验并在缺失时自动重试一次）；对话为英文时自动改用英文古典名句（出处如 Hamlet, Act 3, Scene 1），解读结果亦为英文；
-5. 模型名等配置由后端决定（本地 `local-config/common-chixuehui.yml` 固定 Ollama，线上由 `ARK_AI_*` 环境变量提供），前端不接触密钥。
+4. 接口 `POST /seen/rest-v1/chat/interpret/last-dialogue`，后端调用大模型（本地开发与线上均为 Ollama `qwen3.5:0.8b`，线上为 `shared` 网络内 Ollama 容器），要求只引用真实古文并标明篇段出处（如《论语·学而》第一则），返回整体解读与逐条古文、出处、白话释义、潜台词；最新一条消息必定纳入逐条解读（后端校验并在缺失时自动重试一次）；对话为英文时自动改用英文古典名句（出处如 Hamlet, Act 3, Scene 1），解读结果亦为英文；
+5. 模型名等配置由后端决定（本地 `local-config/common-chixuehui.yml` 固定本机 Ollama，线上由 `ARK_AI_*` 环境变量指向 `http://ollama:11434/v1`），前端不接触密钥。
 
 ### 4.4 时区展示与偏好
 
