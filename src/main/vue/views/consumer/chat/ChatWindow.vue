@@ -138,7 +138,7 @@
         </van-col>
         <van-col span="19">
           <van-uploader
-              v-form-field="{id: 'chat-image-file', name: 'chatImage'}"
+              ref="uploaderRef"
               v-model="imageFiles"
               :after-read="afterRead"
               :max-count="1"
@@ -188,12 +188,11 @@
 
 <script lang="ts" setup>
 import {computed, nextTick, onMounted, onUnmounted, toRaw, type Ref, ref, watch} from "vue";
-import {vFormField} from "../../../../ts/util/form-field-util";
 import {useRoute, useRouter} from "vue-router";
 
 import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {useNow} from "@vueuse/core";
-import {type UploaderFileListItem} from "vant";
+import {type UploaderFileListItem, type UploaderInstance} from "vant";
 import {showDialog, showNotify, showToast} from "vant";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
 import SeenOtherReceiverComp from "../../../components/SeenOtherReceiverComp.vue";
@@ -280,6 +279,27 @@ const onOversize = () => {
   showToast("文件大小不能超过 20mb");
 };
 const imageFiles = ref<UploaderFileListItem[]>([]);
+const uploaderRef = ref<UploaderInstance | null>(null);
+// 给 Vant Uploader 内部的 file input 补齐标识与 autocomplete，避免浏览器表单字段告警
+const syncUploaderInputAttributes = () => {
+  const root = uploaderRef.value?.$el;
+  if (!(root instanceof Element)) {
+    return;
+  }
+  const input = root.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) {
+    return;
+  }
+  if (!input.id) {
+    input.id = "chat-image-file";
+  }
+  if (!input.name) {
+    input.name = "chatImage";
+  }
+  if (!input.autocomplete) {
+    input.autocomplete = "off";
+  }
+};
 const remoteIdToSelfMap = computed(() => {
   let data: Record<number, boolean> = {};
   localChatMessages.value.map((localChatMessage) => {
@@ -1236,7 +1256,13 @@ const loadImage = () => {
     onChatRecordListEndChange();
   });
 }
+// 切到图片输入时上传组件才通过 v-if 渲染，渲染后同步其内部 input 属性
+watch(valueType, async () => {
+  await nextTick();
+  syncUploaderInputAttributes();
+});
 onMounted(() => {
+  syncUploaderInputAttributes();
   getUserInfo();
   userIdToUserMainInfo();
   userIdToHistoryId();
