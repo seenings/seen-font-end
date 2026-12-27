@@ -1571,11 +1571,21 @@ onMounted(() => {
 
 .seen-voice-panel__status {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: 20px;
   color: var(--seen-primary-color);
   font-size: 0.875rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 录音面板内的声波与时长固定一行，不被挤压缩或换行 */
+.seen-voice-panel__status .seen-voice-wave,
+.seen-voice-panel__duration {
+  flex: 0 0 auto;
 }
 
 .seen-voice-panel__hint {
