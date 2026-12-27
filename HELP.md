@@ -160,3 +160,11 @@ node scripts/verify-login-sms-switch.mjs
 ```powershell
 node scripts/verify-email-login.mjs
 ```
+
+### 7. 公司名称输入联想验证
+
+验证公司名称关键字归一化、未输入不联想与请求参数构造：
+
+```powershell
+npx vitest run src/test/ts/company-name-util.spec.ts
+```

@@ -562,7 +562,7 @@
       position="bottom"
       round
       title="公司"
-      @close="showPicker.workCompany = false"
+      @close="onClickWorkCompanyClose"
   >
     <seen-blank-row :height="40"/>
     <van-row>
@@ -577,7 +577,22 @@
             name="workCompany"
             placeholder="请输入公司名"
             show-word-limit
+            @update:model-value="onWorkCompanyInput"
         ></van-field>
+        <!-- 公司名称联想下拉：仅在用户输入关键字且后端返回匹配时展示 -->
+        <div
+            v-if="companySuggestions.length > 0"
+            class="company-suggest-list"
+            title="公司名称联想"
+        >
+          <div
+              v-for="item in companySuggestions"
+              :key="item"
+              class="company-suggest-item"
+              @click="onClickCompanySuggestion(item)"
+          >{{ item }}
+          </div>
+        </div>
       </van-col>
       <van-col span="2" style="opacity: 0">空白列</van-col>
     </van-row>
@@ -611,6 +626,7 @@ import {
 import {StatusCode} from "../../../../ts/model/sys/api-result.ts";
 import type {CascaderString} from "../../../../ts/model/sys/option.ts";
 import {CitiesUtils} from "../../../../ts/util/cities-util.ts";
+import {CompanyNameUtil} from "../../../../ts/util/consumer/company-name-util.ts";
 import {SchoolUtils} from "../../../../ts/util/consumer/school/school-util.ts";
 import {DateUtil} from "../../../../ts/util/date-util.ts";
 import {MapUtils} from "../../../../ts/util/map-util.ts";
@@ -915,14 +931,109 @@ const onClickMaritalStatusOk = () => {
         editBasicInformation.value.maritalStatus[0];
   }
 };
+//公司名称联想候选列表、请求序号（用于丢弃过期响应）与去抖定时器
+const companySuggestions = ref<string[]>([]);
+let companySuggestSeq = 0;
+let companySuggestTimer: ReturnType<typeof setTimeout> | null = null;
+//取消待触发的联想请求并清空候选列表
+const clearCompanySuggestions = () => {
+  // 存在未触发的去抖定时器时取消
+  if (companySuggestTimer !== null) {
+    clearTimeout(companySuggestTimer);
+    companySuggestTimer = null;
+  }
+  // 序号自增使在途响应失效
+  companySuggestSeq++;
+  // 清空下拉候选
+  companySuggestions.value = [];
+};
+//请求公司名称联想：关键字为空时直接清空且不发请求
+const loadCompanySuggestions = (keyword: string) => {
+  // 构造查询参数，空关键字返回 null
+  const params = CompanyNameUtil.buildSuggestParams(keyword);
+  if (!params) {
+    // 未输入不做任何匹配请求
+    clearCompanySuggestions();
+    return;
+  }
+  // 记录本次请求序号
+  const seq = ++companySuggestSeq;
+  // 发起联想查询，失败时不弹全局错误提示
+  AJAX.request<string[]>({...API_BASIC_INFO.suggestCompanyName, params}, "none")
+      .then((res) => {
+        // 仅接受最新一次请求的响应，避免慢响应覆盖新输入
+        if (seq !== companySuggestSeq) {
+          return;
+        }
+        // 成功且为数组时展示候选，否则展示空列表
+        companySuggestions.value =
+            res.code === StatusCode.SUCCESS && Array.isArray(res.data) ? res.data : [];
+      })
+      .catch(() => {
+        // 请求失败时清空候选，不打断用户输入
+        if (seq === companySuggestSeq) {
+          companySuggestions.value = [];
+        }
+      });
+};
+//输入框内容变化：未输入立即清空，有输入则去抖后请求联想
+const onWorkCompanyInput = (value: string) => {
+  // 取消上一次待触发请求
+  if (companySuggestTimer !== null) {
+    clearTimeout(companySuggestTimer);
+    companySuggestTimer = null;
+  }
+  // 未输入不做联想
+  if (!CompanyNameUtil.shouldSuggest(value)) {
+    clearCompanySuggestions();
+    return;
+  }
+  // 等待用户停止输入后再请求，减少无效调用
+  companySuggestTimer = setTimeout(() => {
+    companySuggestTimer = null;
+    loadCompanySuggestions(value);
+  }, CompanyNameUtil.SUGGEST_DEBOUNCE_MILLIS);
+};
+//点击联想项：回填输入框并收起候选列表
+const onClickCompanySuggestion = (item: string) => {
+  // 回填公司名称
+  editEducationAndWork.value.workCompany = item;
+  // 清空候选
+  clearCompanySuggestions();
+};
+//上报用户确认的公司名称：词库不存在时后端写入 Redis 并异步落库 MySQL
+const recordUserCompanyName = (companyName: string) => {
+  // 构造查询参数，空名称不上报
+  const params = CompanyNameUtil.buildRecordParams(companyName);
+  if (!params) {
+    return;
+  }
+  // 静默上报，失败不影响用户保存基础资料
+  AJAX.request<boolean>({...API_BASIC_INFO.recordCompanyName, params}, "none").catch(() => {
+  });
+};
 //公司
 const onClickWorkCompanyEdit = () => {
   showPicker.workCompany = true;
   editEducationAndWork.value.workCompany = educationAndWork.value.workCompany;
+  // 打开弹窗时清空上次候选
+  clearCompanySuggestions();
+};
+//关闭公司弹窗：清理联想状态
+const onClickWorkCompanyClose = () => {
+  showPicker.workCompany = false;
+  clearCompanySuggestions();
 };
 const onClickWorkCompanyOk = () => {
-  showPicker.workCompany = false;
-  educationAndWork.value.workCompany = editEducationAndWork.value.workCompany;
+  // 关闭弹窗并清空候选
+  onClickWorkCompanyClose();
+  // 归一化并校验公司名称
+  const companyName = CompanyNameUtil.normalize(editEducationAndWork.value.workCompany);
+  // 回填输入框与展示值
+  editEducationAndWork.value.workCompany = companyName;
+  educationAndWork.value.workCompany = companyName;
+  // 上报确认的公司名称
+  recordUserCompanyName(companyName);
 };
 //年收入
 const onClickAnnualIncomeIndexEdit = () => {
@@ -1066,5 +1177,36 @@ onMounted(() => {
 });
 </script>
 
-<style scoped></style>
+<style scoped>
+/* 公司名称联想候选列表 */
+.company-suggest-list {
+  margin-top: 4px;
+  border: 1px solid #ebedf0;
+  border-radius: 6px;
+  background-color: #ffffff;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* 单个联想候选 */
+.company-suggest-item {
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #323233;
+  text-align: left;
+  border-bottom: 1px solid #ebedf0;
+  word-break: break-all;
+}
+
+/* 最后一项不描底边线 */
+.company-suggest-item:last-child {
+  border-bottom: none;
+}
+
+/* 点击候选时的高亮反馈 */
+.company-suggest-item:active {
+  background-color: #f2f3f5;
+}
+</style>
 ../../../config../../../http/basic-info-service-api../../../http/dict-service-api../../../http/public-service-api../../../model/consumer/school/Education../../../model/consumer/user-info/Sex../../../model/sys/api-result../../../model/sys/option../../../util/cities-util../../../util/consumer/school/school-util../../../util/date-util../../../util/map-util../../../util/record-util

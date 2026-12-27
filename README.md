@@ -29,7 +29,7 @@
 | `consumer/first` | MainSwipe / ChatList / SettingPage | 主页（左右滑动推荐用户）、聊天列表、设置（底部三栏导航） |
 | `consumer/chat` | ChatWindow | 聊天窗口，支持文本 / 图片 / 语音 / 视频消息；输入文字时节流把草稿经 SSE `typing` 事件实时推送给对方，并在输入栏上方实时展示对方正在输入的文字（过期、清空或新消息到达自动隐藏）；导航栏「解读」入口在设置开启后显示，新消息到达自动用古文解读最近对话；消息区分「加载中占位 / 加载失败 / 无法识别」三态；`consumer/first` 设置页提供解读开关与隐私协议确认 |
 | `consumer/introduce` | PersonIntroduce / EditPersonIntroduce / EditTag / EditUserPhoto | 个人介绍浏览与编辑、标签编辑、照片编辑 |
-| `consumer/info` | EditBasicInformation | 编辑基本资料 |
+| `consumer/info` | EditBasicInformation | 编辑基本资料（公司字段弹窗内置公司名称联想下拉与录入上报） |
 | `consumer/friend` | SendUserInfo / RecUserInfo | 发送 / 接收好友信息 |
 | `consumer/sys` | AboutSeen / PrivacySecurity | 关于转觅；隐私与安全（并列展示《转觅隐私保护指引》与《对话古文解读隐私保护协议》两个 Markdown 协议入口） |
 
@@ -96,6 +96,13 @@
 1. 登录页不再展示「使用验证码登录」短信开关与短信验证码输入框，手机号页签直接以手机号登录（请求 `POST /seen/public-v1/login/phone`，短信验证码功能默认关闭）；
 2. 登录页提供「手机号登录 / 邮箱验证码登录」两个页签；选择邮箱页签后展示邮箱、邮箱验证码输入框与「发送验证码」按钮（60 秒倒计时，发送中锁定邮箱），点击「发送验证码」调用 `POST /seen/public-v1/login/email/send-code?email=...` 获取 `codeId`；
 3. 邮箱格式在前端先校验（与后端规则一致：去空白转小写、长度不超过 128、合法邮箱格式），为空或格式错误不发请求并提示；点击「登录 / 注册」调用 `POST /seen/public-v1/login/email` 提交 `{email, codeId, code}`，首次使用该邮箱登录时由后端自动完成注册，已注册邮箱直接登录，成功后保存登录令牌并同步时区。
+
+### 4.8 公司名称输入联想
+
+1. 「编辑基础资料 → 公司」弹窗的输入框在用户输入时（去抖 250ms）调用 `GET /seen/rest-v1/user/company-name/suggest?keyword=...`，未输入或仅空白不发起请求并清空下拉；请求按序号丢弃过期响应，避免慢响应覆盖新输入；
+2. 后端返回的候选以列表展示在输入框下方，点击候选项回填输入框并收起列表；关闭弹窗或确认时自动清空候选与待触发定时器；
+3. 点击「确定」时调用 `POST /seen/rest-v1/user/company-name/record?companyName=...` 静默上报公司名称（归一化后为空不上报，失败不影响保存），后端仅在词库不存在时写入 Redis 并异步落库 MySQL；
+4. 联想匹配规则在 `src/main/ts/util/consumer/company-name-util.ts` 中实现（关键字归一化、是否联想、请求参数构造），对应单测 `src/test/ts/company-name-util.spec.ts`。
 
 ## 5 版本与发布规范
 
