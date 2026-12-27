@@ -770,6 +770,21 @@ const syncStepperInputAttributes = (
     input.autocomplete = "off";
   }
 };
+const showPicker = reactive({
+  birthDate: false,
+  aliasName: false,
+  sex: false,
+  stature: false,
+  weight: false,
+  maritalStatus: false,
+  highestEducation: false,
+  highestSchoolId: false,
+  workPosition: false,
+  workCompany: false,
+  annualIncomeIndex: false,
+  currentResidence: false,
+  birthPlace: false,
+});
 watch(
     () => showPicker.stature,
     async (show) => {
@@ -790,21 +805,6 @@ watch(
       syncStepperInputAttributes(weightStepperRef, "edit-basic-weight", "weight");
     }
 );
-const showPicker = reactive({
-  birthDate: false,
-  aliasName: false,
-  sex: false,
-  stature: false,
-  weight: false,
-  maritalStatus: false,
-  highestEducation: false,
-  highestSchoolId: false,
-  workPosition: false,
-  workCompany: false,
-  annualIncomeIndex: false,
-  currentResidence: false,
-  birthPlace: false,
-});
 const onClickBirthDateEdit = () => {
   showPicker.birthDate = true;
   if (basicInformation.value.birthDate) {
