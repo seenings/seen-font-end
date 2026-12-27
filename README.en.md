@@ -49,7 +49,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
 | `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
 | `test` | Standalone test page entries (test page, multi-photo upload, IndexedDB photo title, photo cache); entry scripts live in `src/main/ts/test` |
-| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback, `verify-typing-draft.mjs` verifies real-time chat typing draft sync, `verify-login-sms-switch.mjs` verifies the login page SMS code switch |
+| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback, `verify-typing-draft.mjs` verifies real-time chat typing draft sync, `verify-login-sms-switch.mjs` regression-checks that the SMS code switch is removed from the login page, `verify-email-login.mjs` verifies email code registration/login |
 
 ## 4 Key Design Decisions
 
@@ -91,10 +91,11 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 2. The receiver listens for the named `typing` event on the chat page's existing SSE connection (the default event remains the message ID push for old-client compatibility), accepts only events whose `fromUserId` equals the current chat peer, and shows "对方正在输入" plus the live draft text above the input bar (line breaks preserved, long drafts auto-scroll to the bottom); the preview hides on an empty draft, after 6 seconds without updates, or when a new message arrives;
 3. Drafts are pushed in memory through `seen-socket` without persistence; sender-side network errors are ignored silently and never affect normal message sending.
 
-### 4.7 Login Page SMS Code Switch
+### 4.7 Login Page and Email Verification-Code Registration/Login
 
-1. The "使用验证码登录" (Use SMS code to log in) switch on the login page is off by default, keeping direct phone-number login; turning it on reveals the "短信验证码" (SMS code) input and the "发送验证码" (Send code) button (calls `POST /seen/public-v1/login/send-code` to obtain `smsId` and starts a 60-second countdown);
-2. The login request `POST /seen/public-v1/login/phone` submits `{phone, smsCode, smsId}`, and the frontend requires a non-empty code while the switch is on; turning the switch off clears the code and `smsId`, stops the countdown and makes the phone field editable again.
+1. The login page no longer shows the "使用验证码登录" (Use SMS code to log in) switch or the SMS code input; the phone tab logs in directly with the phone number (calls `POST /seen/public-v1/login/phone`; SMS verification is disabled by default);
+2. The login page provides two tabs, "手机号登录" (Phone login) and "邮箱验证码登录" (Email code login); the email tab shows the email field, the email code field and the "发送验证码" (Send code) button with a 60-second countdown (the email field is locked while counting down); clicking "发送验证码" calls `POST /seen/public-v1/login/email/send-code?email=...` to obtain a `codeId`;
+3. Email format is validated client-side first (matching the backend rules: trimmed, lowercased, at most 128 characters, valid email format); empty or malformed emails are rejected without a request; clicking "登录 / 注册" (Login / Register) calls `POST /seen/public-v1/login/email` with `{email, codeId, code}`; the backend registers the email automatically on first login and logs in directly for existing emails, then the client stores the token and syncs the time zone.
 
 ## 5 Versioning and Release Conventions
 

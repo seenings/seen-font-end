@@ -5,76 +5,84 @@
   <seen-blank-row :height="(height - 150) / 2"/>
   <van-row style="min-height: 150px">
     <van-col span="24">
-      <van-row>
-        <van-field
-            id="login-phone"
-            v-model="data.phone"
-            autocomplete="tel"
-            :disabled="!data.sendCodeBefore"
-            label="手机号"
-            name="phone"
-            placeholder="请输入手机号"
-            required
-        />
-        <!-- 验证码登录开关：默认关闭保持手机号直接登录，开启后展示验证码输入与发送按钮 -->
-        <van-cell center class="seen-sms-login-switch" title="使用验证码登录">
-          <template #right-icon>
-            <van-switch
-                aria-label="使用验证码登录"
-                :model-value="smsLoginEnabled"
-                size="22"
-                @update:model-value="onSmsLoginSwitch"
-            />
-          </template>
-        </van-cell>
-        <van-field
-            id="login-sms-code"
-            autocomplete="one-time-code"
-            v-if="smsLoginEnabled"
-            v-model="data.smsCode"
-            :disabled="data.sendCodeBefore"
-            :placeholder="data.smsCodeDesc"
-            center
-            clearable
-            label="短信验证码"
-            maxlength="6"
-            name="smsCode"
-            required
-        >
-          <template #button>
-            <van-row>
-              <van-col
-                  v-show="!data.sendCodeBefore"
-                  :span="data.sendCodeBefore ? 0 : 8"
-              >
+      <!-- 登录方式切换：手机号直接登录 / 邮箱验证码注册与登录 -->
+      <van-tabs v-model:active="loginMode" class="seen-login-tabs" shrink>
+        <van-tab name="phone" title="手机号登录"/>
+        <van-tab name="email" title="邮箱验证码登录"/>
+      </van-tabs>
+      <!-- 手机号登录：直接使用手机号登录（不做短信验证码校验） -->
+      <van-row v-if="loginMode === 'phone'">
+        <van-col span="24">
+          <van-field
+              id="login-phone"
+              v-model="data.phone"
+              autocomplete="tel"
+              label="手机号"
+              name="phone"
+              placeholder="请输入手机号"
+              required
+          />
+        </van-col>
+      </van-row>
+      <!-- 邮箱验证码注册/登录：首次登录自动注册，已注册邮箱直接登录 -->
+      <van-row v-else>
+        <van-col span="24">
+          <van-field
+              id="login-email"
+              v-model="emailData.email"
+              :disabled="!emailData.sendCodeBefore"
+              autocomplete="email"
+              label="邮箱"
+              name="email"
+              placeholder="请输入邮箱"
+              required
+          />
+          <van-field
+              id="login-email-code"
+              v-model="emailData.code"
+              :disabled="emailData.sendCodeBefore"
+              :placeholder="emailData.codeDesc"
+              autocomplete="one-time-code"
+              center
+              clearable
+              label="邮箱验证码"
+              maxlength="6"
+              name="emailCode"
+              required
+          >
+            <template #button>
+              <!-- 倒计时与发送按钮横向排列，按钮文字不换行 -->
+              <div class="seen-send-code-wrap">
                 <van-count-down
+                    v-show="!emailData.sendCodeBefore"
                     ref="countDown"
                     :auto-start="false"
                     :time="data.time"
+                    class="seen-send-code-countdown"
                     format="ss秒"
-                    style="margin: 20% 1%"
                     @finish="onFinish"
                 />
-              </van-col>
-              <van-col :span="data.sendCodeBefore ? 24 : 16">
                 <van-button
-                    :disabled="!data.sendCodeBefore"
+                    :disabled="!emailData.sendCodeBefore"
+                    class="seen-send-code-btn"
                     size="small"
                     type="primary"
-                    @click="sendCode"
+                    @click="sendEmailCode"
                 >发送验证码
                 </van-button>
-              </van-col>
-            </van-row>
-          </template>
-        </van-field>
+              </div>
+            </template>
+          </van-field>
+        </van-col>
       </van-row>
       <van-row>
         <van-col span="24" style="opacity: 0">1</van-col>
       </van-row>
       <van-row>
         <van-col span="24" style="text-align: center">
-          <van-button type="primary" @click="onLoginClick">登录</van-button>
+          <van-button id="login-submit" type="primary" @click="onLoginClick">
+            {{ loginMode === "email" ? "登录 / 注册" : "登录" }}
+          </van-button>
         </van-col>
       </van-row>
     </van-col>
@@ -86,18 +94,17 @@ import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import type {AxiosResponse} from "axios";
 import {
   Button as VanButton,
-  Cell as VanCell,
   Col as VanCol,
   CountDown as VanCountDown,
   Field as VanField,
   Row as VanRow,
-  Switch as VanSwitch,
+  Tab as VanTab,
+  Tabs as VanTabs,
   showToast,
 } from "vant";
 import {ref} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import SeenBlankRow from "../../../components/SeenBlankRow.vue";
-import {AJAX} from "../../../../ts/config";
 import {API_BASIC_INFO} from "../../../../ts/http/basic-info-service-api.ts";
 import {API_LOGIN} from "../../../../ts/http/login-service-api.ts";
 import {TimeZoneUtil} from "../../../../ts/util/time-zone-util.ts";
@@ -108,6 +115,11 @@ import type {R} from "../../../../ts/model/sys/api-result.ts";
 import {StatusCode} from "../../../../ts/model/sys/api-result.ts";
 import {PathEnum, SeenRouterUtils} from "../../../../ts/router";
 import {envService} from "../../../../ts/config/sys/env";
+import {
+  isValidEmailCode,
+  isValidLoginEmail,
+  normalizeLoginEmail,
+} from "../../../../ts/util/login-util.ts";
 
 const {height} = useViewportSize();
 
@@ -139,45 +151,65 @@ const resolveRedirect = (): string | undefined => {
 
 const countDown = ref();
 /**
- * 是否开启验证码登录：默认关闭（保持原有手机号直接登录），
- * 开启后展示短信验证码输入框与「发送验证码」按钮。
+ * 当前登录方式：phone 手机号直接登录；email 邮箱验证码注册/登录。
  */
-const smsLoginEnabled = ref(false);
+const loginMode = ref<string>("phone");
 const data = ref({
-  time: 60000, //60秒验证
-  smsCode: !envService.isProd() ? "123456" : "",
+  time: 60000, //60秒倒计时
   phone: envService.isLocal() ? "15521200861" : "",
-  smsId: "",
-  sendCodeBefore: true,
-  smsCodeDesc: envService.isLocal() ? "输入123456" : "请输入短信验证码",
 });
+/**
+ * 邮箱验证码表单：sendCodeBefore=true 表示尚未发送验证码（可发送、邮箱可编辑、验证码输入禁用）。
+ */
+const emailData = ref({
+  email: "",
+  code: "",
+  codeId: "",
+  sendCodeBefore: true,
+  codeDesc: "请输入邮箱验证码",
+});
+/**
+ * 倒计时结束：恢复发送按钮并允许重新编辑邮箱。
+ */
 const onFinish = () => {
   showToast("倒计时结束");
-  countDown.value.reset();
-  data.value.sendCodeBefore = true;
-};
-const onLoginClick = () => {
-  // 开启验证码登录时要求先填写验证码，避免空码提交
-  if (smsLoginEnabled.value && !data.value.smsCode.trim()) {
-    showToast("请输入短信验证码");
-    return;
-  }
-  return login();
+  countDown.value?.reset?.();
+  emailData.value.sendCodeBefore = true;
 };
 /**
- * 切换验证码登录开关：关闭时收起验证码输入并复位验证码与倒计时状态。
- *
- * @param enabled 开关新状态
+ * 点击登录/注册按钮：按当前登录方式做前置校验后发起登录请求。
  */
-const onSmsLoginSwitch = (enabled: boolean) => {
-  smsLoginEnabled.value = enabled;
-  // 关闭开关：清空验证码与验证码凭据，停止倒计时并恢复手机号可编辑
-  if (!enabled) {
-    data.value.smsCode = "";
-    data.value.smsId = "";
-    data.value.sendCodeBefore = true;
-    countDown.value?.reset?.();
+const onLoginClick = () => {
+  // 邮箱模式：依次校验邮箱、验证码凭据与 6 位验证码格式
+  if (loginMode.value === "email") {
+    if (!emailData.value.email.trim()) {
+      showToast("请输入邮箱");
+      return;
+    }
+    if (!isValidLoginEmail(emailData.value.email)) {
+      showToast("请输入正确的邮箱");
+      return;
+    }
+    if (!emailData.value.codeId) {
+      showToast("请先获取邮箱验证码");
+      return;
+    }
+    if (!emailData.value.code.trim()) {
+      showToast("请输入邮箱验证码");
+      return;
+    }
+    if (!isValidEmailCode(emailData.value.code)) {
+      showToast("请输入6位数字邮箱验证码");
+      return;
+    }
+    return login().catch(() => undefined);
   }
+  // 手机号模式：手机号不能为空
+  if (!data.value.phone.trim()) {
+    showToast("请输入手机号");
+    return;
+  }
+  return login().catch(() => undefined);
 };
 /**
  * 登录后同步用户时区：服务端已有时区则缓存到本地；
@@ -214,26 +246,58 @@ const syncTimeZoneAfterLogin = (): Promise<void> => {
       })
       .then(() => undefined);
 };
+/**
+ * 发起登录：手机号模式走手机号直登接口；邮箱模式提交邮箱、验证码 ID 与验证码，
+ * 首次登录由后端自动完成注册。
+ */
 const login = () => {
-  let loginPhone: Promise<number> = seenAxios<R<number>>({
-    ...API_PUBLIC.loginPhone,
-    data: {
-      phone: data.value.phone,
-      smsCode: data.value.smsCode,
-      smsId: data.value.smsId,
-    },
-  }).then((res: AxiosResponse<R<number>>) => {
-    if ((res.data.code) === StatusCode.SUCCESS) {
-      // 请求成功后就我们的数据从response取出并使返回的promise实例的状态变为成功的
-      const token: string = res.headers[envService.getClientTokenName()];
-      if (token) {
-        envService.setClientToken(token);
+  let loginRequest: Promise<number>;
+  if (loginMode.value === "email") {
+    // 邮箱验证码注册/登录请求
+    loginRequest = seenAxios<R<number>>({
+      ...API_PUBLIC.loginEmail,
+      data: {
+        email: normalizeLoginEmail(emailData.value.email),
+        codeId: Number(emailData.value.codeId),
+        code: Number(emailData.value.code.trim()),
+      },
+    }).then((res: AxiosResponse<R<number>>) => {
+      if (res.data.code === StatusCode.SUCCESS) {
+        // 请求成功后就我们的数据从response取出并使返回的promise实例的状态变为成功的
+        const token: string = res.headers[envService.getClientTokenName()];
+        if (token) {
+          envService.setClientToken(token);
+        }
+        return res.data.data;
       }
-      return res.data.data;
-    }
-    throw new Error(res.statusText);
-  });
-  return loginPhone.then((userId) => {
+      // 业务失败（如验证码错误/过期）直接提示服务端返回的文案
+      showToast(res.data.msg || "登录失败");
+      throw new Error(res.data.msg || res.statusText);
+    });
+  } else {
+    // 手机号直接登录请求：短信验证码功能默认关闭，提交空验证码与验证码凭据
+    loginRequest = seenAxios<R<number>>({
+      ...API_PUBLIC.loginPhone,
+      data: {
+        phone: data.value.phone.trim(),
+        smsCode: "",
+        smsId: "",
+      },
+    }).then((res: AxiosResponse<R<number>>) => {
+      if (res.data.code === StatusCode.SUCCESS) {
+        // 请求成功后就我们的数据从response取出并使返回的promise实例的状态变为成功的
+        const token: string = res.headers[envService.getClientTokenName()];
+        if (token) {
+          envService.setClientToken(token);
+        }
+        return res.data.data;
+      }
+      // 业务失败直接提示服务端文案
+      showToast(res.data.msg || "登录失败");
+      throw new Error(res.data.msg || res.statusText);
+    });
+  }
+  return loginRequest.then((userId) => {
     // 登录成功后先同步设备/用户时区，再进入后续页面
     return syncTimeZoneAfterLogin().then(() => userId);
   }).then((userId) => {
@@ -241,7 +305,7 @@ const login = () => {
       ...API_LOGIN.userIdToBasicInfo,
       data: [userId],
     }).then((res: AxiosResponse<R<Record<number, BasicInfo>>>) => {
-      if ((res.data.code) === StatusCode.SUCCESS) {
+      if (res.data.code === StatusCode.SUCCESS) {
         // 读取登录前被守卫拦截的目标地址
         const redirect = resolveRedirect();
         const basicInfo = res.data.data[userId];
@@ -270,23 +334,61 @@ const login = () => {
     });
   });
 };
-
-const sendCode = () => {
-  // 手机号为空时不发请求，直接提示用户补全
-  if (!data.value.phone.trim()) {
-    showToast("请输入手机号");
+/**
+ * 发送邮箱验证码：校验邮箱格式后请求后端下发验证码并进入倒计时。
+ */
+const sendEmailCode = () => {
+  // 邮箱为空时不发请求，直接提示用户补全
+  if (!emailData.value.email.trim()) {
+    showToast("请输入邮箱");
     return;
   }
-  const config = {
-    ...API_PUBLIC.sendCode,
-    params: {phone: data.value.phone},
-  };
-  AJAX.request<number>(config).then((res) => {
-    data.value.sendCodeBefore = false;
-    data.value.smsId = res.data + "";
-    countDown.value.start();
+  // 邮箱格式不合法时不发请求，避免浪费发信额度
+  if (!isValidLoginEmail(emailData.value.email)) {
+    showToast("请输入正确的邮箱");
+    return;
+  }
+  const email = normalizeLoginEmail(emailData.value.email);
+  seenAxios<R<number>>({
+    ...API_PUBLIC.sendEmailCode,
+    params: {email},
+  }).then((res: AxiosResponse<R<number>>) => {
+    if (res.data && res.data.code === StatusCode.SUCCESS) {
+      // 发送成功：锁定邮箱与发送按钮，保存验证码 ID 并开始倒计时
+      emailData.value.email = email;
+      emailData.value.codeId = String(res.data.data ?? "");
+      emailData.value.sendCodeBefore = false;
+      countDown.value?.start?.();
+      return;
+    }
+    // 业务失败（如发送频繁、达到上限）提示服务端文案
+    showToast(res.data?.msg || "验证码发送失败");
+  }).catch(() => {
+    // 网络异常提示稍后重试，不进入倒计时
+    showToast("验证码发送失败，请稍后重试");
   });
 };
 </script>
 
-<style scoped></style>
+<style scoped>
+/* 发送验证码区域：倒计时与按钮一行排列 */
+.seen-send-code-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* 倒计时文本不换行 */
+.seen-send-code-countdown {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 发送按钮文字不换行并收窄内边距适配窄屏 */
+.seen-send-code-btn {
+  flex-shrink: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+</style>

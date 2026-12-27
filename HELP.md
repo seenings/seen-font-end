@@ -145,10 +145,18 @@ node scripts/verify-voice-mobile.mjs
 node scripts/verify-typing-draft.mjs
 ```
 
-### 5. 登录页验证码登录开关验证
+### 5. 登录页移除短信验证码开关回归验证
 
-验证登录页默认不展示验证码输入框与发送按钮、打开开关后展示验证码输入与发送按钮、发送验证码携带手机号并进入倒计时、关闭开关复位验证码与倒计时、验证码登录请求携带手机号与验证码及 `smsId` 并保存令牌：
+验证登录页已移除「使用验证码登录」开关与短信验证码输入框，手机号页签可直接手机号登录并保存令牌：
 
 ```powershell
 node scripts/verify-login-sms-switch.mjs
+```
+
+### 6. 邮箱验证码注册/登录验证
+
+验证登录页展示「手机号登录 / 邮箱验证码登录」页签、邮箱为空或格式错误时拦截不发请求、发送验证码携带归一化邮箱并进入 60 秒倒计时且锁定邮箱、验证码为空时拦截、邮箱登录/注册请求携带邮箱/`codeId`/验证码并保存令牌：
+
+```powershell
+node scripts/verify-email-login.mjs
 ```
