@@ -187,7 +187,8 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
         <van-icon v-if="isSending" color="red" name="replay"/>
       </van-col>
       <van-col class="seen-back-access-color seen-msg-failed" span="18" style="text-align: right">
-        消息加载失败
+        <!-- 语音资源 404/读取失败时明确提示录音加载失败，其余类型保留通用失败提示 -->
+        {{ contentType === ContentType.VOICE ? "录音加载失败" : "消息加载失败" }}
       </van-col>
     </van-row>
     <!-- 图片消息 -->
