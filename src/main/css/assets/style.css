@@ -9,6 +9,8 @@
     --seen-info-color:#b9adad;
 
     --seen-font-big: 2rem;
+    /* iOS Safari 对小于 16px 的输入框聚焦时会自动放大页面，统一设为 16px 禁止聚焦缩放 */
+    --van-field-font-size: 16px;
 }
 
 /**
@@ -26,12 +28,15 @@ html, body {
     -webkit-text-size-adjust: 100%; /* 禁止 iOS 横屏自动放大字体 */
 }
 
-/* 2. 固定 body：iOS 地址栏收缩不再带动页面布局（经典防抖方案） */
+/* 2. 固定 body：高度与顶部偏移跟随 visualViewport，
+ * iOS 软键盘弹出时不会整页被顶出可视区域形成白屏 */
 body {
     position: fixed;
-    inset: 0;
+    top: var(--seen-vv-offset-top, 0px);
+    left: 0;
     width: 100%;
     max-width: 100%;
+    height: var(--seen-vv-height, 100%);
     touch-action: manipulation; /* 禁用双击缩放，消除 300ms 点击延迟 */
     -webkit-tap-highlight-color: transparent; /* 去掉点击灰块 */
     user-select: none; /* 全局禁止选中，接近原生 App 手感 */
@@ -40,10 +45,9 @@ body {
     color: var(--seen-text-color);
 }
 
-/* 3. 应用外壳：占满整个视口，纵向弹性布局 */
+/* 3. 应用外壳：占满真实可视区域，纵向弹性布局 */
 #app {
-    height: 100vh; /* 旧设备回退 */
-    height: 100dvh; /* 动态视口高度，跟随真实可用区域 */
+    height: var(--seen-vv-height, 100dvh); /* 由 visual-viewport.ts 实时同步 */
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -72,10 +76,11 @@ body {
     flex-direction: column;
 }
 
-/* 6. 允许长按复制的文本区域例外 */
+/* 6. 允许长按复制的文本区域例外；字号 >= 16px 防止 iOS 聚焦自动缩放 */
 .seen-page :where(input, textarea, [contenteditable]) {
     user-select: text;
     -webkit-user-select: text;
+    font-size: 16px;
 }
 
 /**

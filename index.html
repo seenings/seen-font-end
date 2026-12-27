@@ -34,14 +34,15 @@
 
         body {
             position: fixed; /* iOS 经典方案：固定 body，地址栏收起不再带动布局 */
-            inset: 0;
+            top: var(--seen-vv-offset-top, 0px); /* 软键盘弹出时跟随可视视口下移 */
+            left: 0;
             width: 100%;
+            height: var(--seen-vv-height, 100%);
             background: #ffffff;
         }
 
         #app {
-            height: 100vh;
-            height: 100dvh;
+            height: var(--seen-vv-height, 100dvh);
         }
     </style>
 </head>
