@@ -7,6 +7,8 @@
     --seen-chat-color: #9acd32;
     --seen-white-color: #ffffff;
     --seen-info-color:#b9adad;
+    /* 危险/取消态强调色：录音上滑取消与失败提示复用 */
+    --seen-danger-color: #ee0a24;
 
     --seen-font-big: 2rem;
     /* iOS Safari 对小于 16px 的输入框聚焦时会自动放大页面，统一设为 16px 禁止聚焦缩放 */

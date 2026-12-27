@@ -123,14 +123,14 @@
   <van-row v-if="voicePanelOpen" class="seen-voice-panel" title="录音面板">
     <van-col span="24" class="seen-voice-panel__body">
       <button
-          :class="{'seen-voice-mic--recording': recording}"
+          :class="{'seen-voice-mic--recording': recording, 'seen-voice-mic--cancel': voiceSlideCancel}"
           aria-label="按住说话"
           class="seen-voice-mic seen-voice-mic--panel"
           type="button"
-          @pointercancel.prevent="onVoicePointerUp(true)"
+          @pointercancel.prevent="onVoicePointerUp(true, $event)"
           @pointerdown.prevent="onVoicePointerDown"
-          @pointerleave="onVoicePointerUp()"
-          @pointerup.prevent="onVoicePointerUp()"
+          @pointermove="onVoicePointerMove"
+          @pointerup.prevent="onVoicePointerUp(false, $event)"
       >
         <!-- 麦克风图标：内联 SVG，避免依赖图标库缺失 mic 图标 -->
         <svg aria-hidden="true" fill="none" height="26" stroke="currentColor"
@@ -148,7 +148,10 @@
         </span>
         <span class="seen-voice-panel__duration">{{ formatVoiceDuration(recordingSeconds) }}</span>
       </div>
-      <div class="seen-voice-panel__hint">按住空格键开始说话，按 Esc 键或点击退出</div>
+      <!-- 移动端无空格/Esc：按触屏手势提示；上滑取消时切换取消提示 -->
+      <div :class="{'seen-voice-panel__hint--cancel': voiceSlideCancel}" class="seen-voice-panel__hint">
+        {{ voiceSlideCancel ? "松开手指取消发送" : voicePanelHint(touchPrimary) }}
+      </div>
     </van-col>
   </van-row>
   <van-row class="seen-chat-input-bar" title="聊天输入框">
@@ -204,7 +207,7 @@
             </svg>
           </button>
           <span class="seen-voice-entry__label">
-            {{ voicePanelOpen ? (recording ? "正在录音，松开空格发送" : "按住空格键开始说话") : "点击麦克风说话" }}
+            {{ voicePanelOpen ? voiceEntryLabel(touchPrimary, recording) : "点击麦克风说话" }}
           </span>
         </van-col>
       </van-row>
@@ -278,9 +281,13 @@ import {MediaUtil} from "../../../../ts/util/media-util.ts";
 import {VoiceUtil} from "../../../../ts/util/voice-util.ts";
 import {
   formatVoiceDuration,
+  isTouchPrimaryVoiceInput,
   isVoiceEndKey,
   isVoiceExitKey,
+  isVoiceSlideCancel,
   isVoiceStartKey,
+  voiceEntryLabel,
+  voicePanelHint,
 } from "../../../../ts/util/voice-input.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
@@ -330,10 +337,24 @@ const recordingSeconds = computed(() =>
 );
 
 const recording = ref(false);
-// 录音面板是否展开：参考微信式「按住空格说话」交互
+// 是否以触屏为主：移动端无空格键与 Esc 键，提示与手势需与桌面端区分
+const hasMatchMedia = typeof window !== "undefined" && typeof window.matchMedia === "function";
+const touchPrimary = ref(isTouchPrimaryVoiceInput({
+  coarsePointer: hasMatchMedia ? window.matchMedia("(pointer: coarse)").matches : false,
+  finePointer: hasMatchMedia ? window.matchMedia("(pointer: fine)").matches : false,
+}));
+// 录音面板是否展开：桌面按住空格说话，移动端按住圆按钮说话
 const voicePanelOpen = ref(false);
-// 是否正在取消录音：Esc 或点击退出时置位，onstop 中据此丢弃音频、不上传
+// 是否正在取消录音：Esc / 点击退出 / 上滑取消时置位，onstop 中据此丢弃音频、不上传
 let cancelingVoice = false;
+// 当前按住录音圆按钮的指针 ID，配合 Pointer Capture 避免手指微移丢失事件
+let voicePointerId: number | null = null;
+// 触屏按下时的起始 Y 坐标，用于上滑取消判定
+let voicePointerStartY = 0;
+// 手指上滑超过阈值时为 true，松开后取消发送
+const voiceSlideCancel = ref(false);
+// 麦克风授权尚未完成时用户已松手/退出：授权成功后立即停止录音器，避免后台常驻
+let voicePendingRelease = false;
 const onOversize = () => {
   showToast("文件大小不能超过 20mb");
 };
@@ -442,8 +463,9 @@ const uploadPhoto = (file: File): Promise<number> => {
 };
 
 const onVoiceStart = () => {
-  // 新一轮录音开始时清除上一次的取消标记
+  // 新一轮录音开始时清除上一次的取消与提前松手标记
   cancelingVoice = false;
+  voicePendingRelease = false;
   // 前置能力检测：非 HTTPS 环境 navigator.mediaDevices 为 undefined，直接访问会抛同步 TypeError
   const support = MediaUtil.checkRecordingSupport();
   if (!support.supported) {
@@ -552,12 +574,20 @@ const onVoiceStart = () => {
         // 开始录音，状态与实际录制同步（原实现又在 finally 里重复 start，导致二次启动报错）
         mediaRecorder.start(60 * 1000);
         recording.value = true;
+        // 授权期间用户已松手或退出：立即停止并丢弃录音，避免移动端短按后录音器后台常驻
+        if (voicePendingRelease || cancelingVoice) {
+          voicePendingRelease = false;
+          cancelingVoice = true;
+          onVoiceEnd();
+        }
       })
       .catch((e) => {
         console.error(e);
         // 申请或初始化失败时复位状态并释放可能已拿到的麦克风流
         recording.value = false;
         recordingStartedAt.value = 0;
+        cancelingVoice = false;
+        voicePendingRelease = false;
         MediaUtil.stopStream(mediaStream);
         mediaStream = null;
         showDialog({message: MediaUtil.describeRecordingError(e)});
@@ -567,36 +597,73 @@ const onVoiceStart = () => {
         startingVoice.value = false;
       });
 };
-/** 打开录音面板：进入微信式「按住空格说话」态 */
+/** 打开录音面板：桌面按住空格说话，移动端按住圆按钮说话 */
 const openVoicePanel = () => {
   voicePanelOpen.value = true;
+  voiceSlideCancel.value = false;
 };
-/** 退出录音面板：若正在录音则取消发送，并恢复文本输入框 */
+/** 退出录音面板：若正在录音或申请麦克风则取消发送，并恢复文本输入框 */
 const exitVoicePanel = () => {
   voicePanelOpen.value = false;
-  if (recording.value) {
+  voiceSlideCancel.value = false;
+  voicePointerId = null;
+  if (startingVoice.value || recording.value) {
     cancelingVoice = true;
+    voicePendingRelease = true;
     onVoiceEnd();
   }
   valueType.value = ContentType.TEXT;
 };
-/** 圆按钮按下：开始录音（桌面与移动端 H5 统一走 Pointer Events） */
-const onVoicePointerDown = () => {
-  if (!voicePanelOpen.value || recording.value) {
+/** 圆按钮按下：开始录音（桌面与移动端统一走 Pointer Events，无需空格键） */
+const onVoicePointerDown = (event: PointerEvent) => {
+  if (!voicePanelOpen.value || recording.value || startingVoice.value) {
     return;
+  }
+  voicePointerId = event.pointerId;
+  voicePointerStartY = event.clientY;
+  voiceSlideCancel.value = false;
+  // 捕获指针：移动端手指滑出圆按钮仍能收到 pointerup/pointercancel，避免误发送或卡住
+  try {
+    (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+  } catch {
+    // 个别浏览器不支持指针捕获时忽略，仍按常规指针事件处理
   }
   onVoiceStart();
 };
-/** 圆按钮松开或移出：结束录音并发送；cancel 为 true 时取消发送 */
-const onVoicePointerUp = (cancel = false) => {
-  if (!recording.value) {
+/** 圆按钮按住移动：触屏上滑超过阈值时进入取消发送状态 */
+const onVoicePointerMove = (event: PointerEvent) => {
+  if (voicePointerId !== event.pointerId || !recording.value) {
     return;
   }
-  onVoiceEnd(cancel);
+  voiceSlideCancel.value = isVoiceSlideCancel(voicePointerStartY, event.clientY);
 };
-/** 空格按下开始录音、Esc 退出；输入框聚焦时不劫持按键 */
+/** 圆按钮松开或取消：结束录音并发送；cancel / 上滑取消时仅丢弃音频 */
+const onVoicePointerUp = (cancel = false, event?: PointerEvent) => {
+  if (voicePointerId !== null && (!event || event.pointerId === voicePointerId)) {
+    try {
+      (event?.currentTarget as HTMLElement | null)?.releasePointerCapture?.(voicePointerId);
+    } catch {
+      // 指针已自动释放时忽略
+    }
+    voicePointerId = null;
+  }
+  const shouldCancel = cancel || voiceSlideCancel.value;
+  voiceSlideCancel.value = false;
+  // 授权期间松手：标记提前松手，待录音器启动后立即停止并释放麦克风
+  if (!recording.value) {
+    if (startingVoice.value) {
+      voicePendingRelease = true;
+      if (shouldCancel) {
+        cancelingVoice = true;
+      }
+    }
+    return;
+  }
+  onVoiceEnd(shouldCancel);
+};
+/** 空格按下开始录音、Esc 退出；仅桌面键盘可用，输入框聚焦时不劫持按键 */
 const onVoiceKeyDown = (event: KeyboardEvent) => {
-  if (!voicePanelOpen.value) {
+  if (!voicePanelOpen.value || touchPrimary.value) {
     return;
   }
   const tag = (document.activeElement?.tagName || "").toUpperCase();
@@ -613,12 +680,19 @@ const onVoiceKeyDown = (event: KeyboardEvent) => {
     onVoiceStart();
   }
 };
-/** 空格松开结束录音并发送 */
+/** 空格松开结束录音并发送（桌面快捷键） */
 const onVoiceKeyUp = (event: KeyboardEvent) => {
-  if (!voicePanelOpen.value || !isVoiceEndKey(event)) {
+  if (!voicePanelOpen.value || touchPrimary.value || !isVoiceEndKey(event)) {
     return;
   }
   event.preventDefault();
+  // 授权期间松手：避免录音器启动后无人停止
+  if (!recording.value) {
+    if (startingVoice.value) {
+      voicePendingRelease = true;
+    }
+    return;
+  }
   onVoiceEnd();
 };
 /** 结束录音：markCancel 时仅丢弃音频不上传 */
@@ -626,6 +700,7 @@ const onVoiceEnd = (markCancel = false) => {
   if (markCancel) {
     cancelingVoice = true;
   }
+  voiceSlideCancel.value = false;
   // 仅录音器存在且处于录制状态才 stop，避免未初始化或重复停止抛异常
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     mediaRecorder.stop();
@@ -656,8 +731,11 @@ const changeValueType = () => {
   // 切换输入类型时先收起录音面板，正在录音则取消发送
   if (voicePanelOpen.value) {
     voicePanelOpen.value = false;
-    if (recording.value) {
+    voiceSlideCancel.value = false;
+    voicePointerId = null;
+    if (startingVoice.value || recording.value) {
       cancelingVoice = true;
+      voicePendingRelease = true;
       onVoiceEnd();
     }
   }
@@ -1344,6 +1422,8 @@ onUnmounted(() => {
   window.removeEventListener("keyup", onVoiceKeyUp);
   // 离开页面时若仍在录音，停止录音器并释放麦克风，避免后台占用与卸载后继续上传
   cancelingVoice = true;
+  // 授权尚未完成时卸载：待授权返回后立即停止录音器，避免后台常驻
+  voicePendingRelease = true;
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     mediaRecorder.onstop = null;
     mediaRecorder.stop();
@@ -1437,6 +1517,11 @@ onMounted(() => {
   background-color: var(--seen-primary-color);
   color: var(--seen-white-color);
   cursor: pointer;
+  /* 触屏按住拖动时禁用浏览器滚动/长按菜单，保证能收到 pointermove 做上滑取消 */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
 }
 
@@ -1452,6 +1537,12 @@ onMounted(() => {
 
 .seen-voice-mic--recording {
   animation: seen-voice-pulse 1.2s ease-in-out infinite;
+}
+
+/* 上滑取消态：圆按钮切为危险色并停止脉冲，明确松手即取消发送 */
+.seen-voice-mic--cancel {
+  background-color: var(--seen-danger-color);
+  animation: none;
 }
 
 @keyframes seen-voice-pulse {
@@ -1491,6 +1582,11 @@ onMounted(() => {
   font-size: 0.8125rem;
   color: var(--seen-info-color);
   text-align: center;
+}
+
+/* 上滑取消提示：用危险色强调「松开手指取消发送」 */
+.seen-voice-panel__hint--cancel {
+  color: var(--seen-danger-color);
 }
 
 .seen-chat-messages {
