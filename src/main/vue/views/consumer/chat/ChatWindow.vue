@@ -154,6 +154,16 @@
       </div>
     </van-col>
   </van-row>
+  <!-- 对方正在输入预览：实时展示对方输入框里的文字（SSE typing 事件） -->
+  <van-row v-if="peerTypingText !== ''" aria-live="polite" class="seen-typing-preview" title="对方正在输入">
+    <van-col span="24" class="seen-typing-preview__inner">
+      <span class="seen-typing-preview__label">
+        对方正在输入
+        <span aria-hidden="true" class="seen-typing-preview__dots"><i/><i/><i/></span>
+      </span>
+      <div ref="peerTypingPreviewRef" class="seen-typing-preview__text">{{ peerTypingText }}</div>
+    </van-col>
+  </van-row>
   <van-row class="seen-chat-input-bar" title="聊天输入框">
     <van-col span="20">
       <van-row v-if="valueType === ContentType.TEXT">
@@ -289,6 +299,11 @@ import {
   voiceEntryLabel,
   voicePanelHint,
 } from "../../../../ts/util/voice-input.ts";
+import {
+  createTypingDraftScheduler,
+  parseTypingDraftEvent,
+  TYPING_DRAFT_PREVIEW_EXPIRE_MS,
+} from "../../../../ts/util/typing-draft.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
 
@@ -310,6 +325,12 @@ const toName = ref("");
 const selfId = ref(0);
 //发送框文本消息
 const currentInputText = ref("");
+// 对方正在输入的文字草稿（来自 SSE typing 事件，展示在输入栏上方）
+const peerTypingText = ref("");
+// 对方输入预览容器引用：草稿较长时自动滚动到底部显示最新输入
+const peerTypingPreviewRef = ref<HTMLElement | null>(null);
+// 对方输入预览过期定时器：对方停止输入超过阈值后自动隐藏，避免残留
+let peerTypingExpireTimer: ReturnType<typeof setTimeout> | null = null;
 
 const historyIdToRemoteChatMessageMap = ref<Record<number, RemoteChatMessage>>(
     {}
@@ -898,6 +919,78 @@ const normalizeRemoteId = (raw: unknown): number | null => {
 };
 
 /**
+ * 清空对方正在输入预览并取消过期定时器。
+ */
+const clearPeerTyping = () => {
+  // 收起预览文案
+  peerTypingText.value = "";
+  // 取消尚未触发的过期定时器，避免重复/残留
+  if (peerTypingExpireTimer !== null) {
+    clearTimeout(peerTypingExpireTimer);
+    peerTypingExpireTimer = null;
+  }
+};
+
+/**
+ * 处理 SSE typing 事件：只展示当前聊天对象（pageUserId）的草稿，空文本表示对方已清空。
+ * @param event SSE typing 事件
+ */
+const onPeerTypingDraftEvent: EventListener = (event) => {
+  // EventSource 自定义事件数据为 JSON 字符串，解析并过滤非当前聊天对象
+  const rawData = (event as MessageEvent).data;
+  const text = parseTypingDraftEvent(
+      typeof rawData === "string" ? rawData : String(rawData ?? ""),
+      pageUserId
+  );
+  // 非法事件或非当前聊天对象的草稿直接忽略，避免其他会话串入
+  if (text === null) {
+    return;
+  }
+  // 空草稿表示对方已删空输入框：立即隐藏预览
+  if (text === "") {
+    clearPeerTyping();
+    return;
+  }
+  // 更新实时预览文字
+  peerTypingText.value = text;
+  // 重新计算过期时间：对方持续输入则刷新，停止输入超过阈值后自动隐藏
+  if (peerTypingExpireTimer !== null) {
+    clearTimeout(peerTypingExpireTimer);
+  }
+  peerTypingExpireTimer = setTimeout(() => {
+    peerTypingExpireTimer = null;
+    peerTypingText.value = "";
+  }, TYPING_DRAFT_PREVIEW_EXPIRE_MS);
+  // 长草稿滚动到底部，优先展示最新输入的文字
+  nextTick(() => {
+    const el = peerTypingPreviewRef.value;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  });
+};
+
+/**
+ * 输入草稿发送器：首字立即推送、持续输入按节流合并，空串通知对方清空预览。
+ * 网络异常静默忽略，不打断正常聊天输入。
+ */
+const typingDraftScheduler = createTypingDraftScheduler((text) => {
+  // 页面参数非法时不推送草稿
+  if (!Number.isFinite(pageUserId) || pageUserId <= 0) {
+    return;
+  }
+  seenAxios<R<boolean>>({
+    ...API_CHAT.pushTypingDraft,
+    data: {
+      toUserId: pageUserId,
+      text,
+    },
+  }).catch(() => {
+    // 草稿同步属于实时辅助能力，网络失败不影响正常发送消息
+  });
+});
+
+/**
  * 本地聊天记录按 remoteId 去重。
  * 同一个远端消息可能经由「历史列表查询」「SSE 实时推送」两条路径进入，
  * 且两条路径的 ID 类型可能不同（数字/字符串），不归一化去重会出现两条
@@ -1163,6 +1256,8 @@ const onSendClick = () => {
   });
   //清理聊天框
   onInputClear();
+  // 发送消息后立即通知对方清空正在输入预览，避免与正式消息并存
+  typingDraftScheduler.clear();
   //上传和发送文本
   sendChatTextMessage(text).then((remoteId: number) => {
     // 收敛乐观消息：若 SSE 已推送同 ID 则丢弃本地那条，避免重复显示
@@ -1414,9 +1509,17 @@ const eventSourceByTwoChat = new EventSource(
 eventSourceByTwoChat.onmessage = function (event) {
   doMessage(event.data);
 };
+// 监听对方正在输入草稿事件（命名事件 typing，与默认消息ID推送事件分离）
+eventSourceByTwoChat.addEventListener("typing", onPeerTypingDraftEvent);
 // 组件卸载时关闭 SSE，避免反复进出聊天页累积多条连接导致消息重复推送
 onUnmounted(() => {
   eventSourceByTwoChat.close();
+  // 移除输入草稿监听，避免卸载后仍处理事件
+  eventSourceByTwoChat.removeEventListener("typing", onPeerTypingDraftEvent);
+  // 离开页面时通知对方清空正在输入预览，并释放节流定时器
+  typingDraftScheduler.clear();
+  typingDraftScheduler.dispose();
+  clearPeerTyping();
   // 卸载时移除全局键盘监听，避免离开聊天页后空格仍触发录音
   window.removeEventListener("keydown", onVoiceKeyDown);
   window.removeEventListener("keyup", onVoiceKeyUp);
@@ -1447,6 +1550,8 @@ const doMessage = (rawHistoryId: string) => {
   if (newHistoryId === null) {
     return;
   }
+  // 对方新消息已到达，清空正在输入预览，避免正式消息与草稿同时显示
+  clearPeerTyping();
   // 来自 SSE 的新消息标记为实时消息，文字内容取回后自动触发解读
   updateLocalIdToHistoryIdMap([newHistoryId], true);
 };
@@ -1459,6 +1564,23 @@ const loadImage = () => {
 watch(valueType, async () => {
   await nextTick();
   syncUploaderInputAttributes();
+});
+// 输入文字变化时按节流把草稿实时推送给对方；仅文本输入态生效
+watch(currentInputText, (text) => {
+  if (valueType.value !== ContentType.TEXT) {
+    return;
+  }
+  typingDraftScheduler.schedule(text);
+});
+// 切换输入类型：离开文字态清空对方预览，切回文字态且仍有内容时重新同步草稿
+watch(valueType, (type) => {
+  if (type === ContentType.TEXT) {
+    if (currentInputText.value.trim() !== "") {
+      typingDraftScheduler.schedule(currentInputText.value);
+    }
+    return;
+  }
+  typingDraftScheduler.clear();
 });
 onMounted(() => {
   syncUploaderInputAttributes();
@@ -1490,6 +1612,74 @@ onMounted(() => {
 .seen-chat-input-bar {
   flex-wrap: nowrap;
   align-items: center;
+}
+
+/* 对方正在输入预览：固定在输入栏上方，随 SSE typing 事件实时刷新 */
+.seen-typing-preview {
+  flex: 0 0 auto;
+  background-color: var(--seen-white-color);
+  border-top: 1px solid var(--seen-info-color);
+}
+
+.seen-typing-preview__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 12px;
+}
+
+.seen-typing-preview__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--seen-primary-color);
+}
+
+.seen-typing-preview__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.seen-typing-preview__dots i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background-color: var(--seen-primary-color);
+  opacity: 0.3;
+  animation: seen-typing-blink 1.2s ease-in-out infinite;
+}
+
+.seen-typing-preview__dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.seen-typing-preview__dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes seen-typing-blink {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 草稿正文：保留换行与空格，超长时限制高度并滚动到底部展示最新输入 */
+.seen-typing-preview__text {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--seen-text-color, #323233);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 5.6em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* 录音面板：微信式居中圆形麦克风 + 时长/声波 + 提示文案 */

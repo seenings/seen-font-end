@@ -23,6 +23,13 @@ export const API_CHAT = {
     url: "/seen/rest-v1/chat/chat-user/send-photo-message",
     method: "post",
   },
+  /**
+   * 推送正在输入的文字草稿（走 seen-socket 的 SSE 长连接，服务端实时转发给对方，不落库）
+   */
+  pushTypingDraft: {
+    url: "/seen/sse-v1/chat/two-chat/typing",
+    method: "post",
+  },
   historyIdToRemoteChatMessage: {
     url: "/seen/rest-v1/chat/chat-user/history-id-to-remote-chat-message",
     method: "post",
