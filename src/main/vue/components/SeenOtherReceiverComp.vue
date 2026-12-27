@@ -194,8 +194,8 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
     <!-- 语音消息 -->
     <van-row v-else-if="viewState === 'voice' && voice">
       <van-col
-          :class="playing ? 'playing' : 'played'"
-          :span="voiceSpan(4,voice.seconds,16)"
+          :class="[playing ? 'playing' : 'played', 'seen-voice-bubble']"
+          :span="voiceSpan(8,voice.seconds,16)"
           :style="{
           padding: (photoWidth - fontHeight) / 2 + 'px 0',
         }"
@@ -209,7 +209,7 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
         {{ voice.seconds > 0 ? voice.seconds + '"' : '…' }}
       </van-col>
       <van-col
-          :span="24 - voiceSpan(4,voice.seconds,16)"
+          :span="24 - voiceSpan(8,voice.seconds,16)"
           style="opacity: 0"
       >空白列
       </van-col>
@@ -252,5 +252,27 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
 
 .played {
   background-color: var(--seen-chat-color);
+}
+
+/* 语音气泡：图标、声波与时长强制单行居中，避免窄气泡把时长挤到下一行 */
+.seen-voice-bubble {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+/* 播放图标与声波保持固定宽度不压缩，确保时长完整显示在同一行 */
+.seen-voice-bubble :deep(.van-icon),
+.seen-voice-bubble .seen-voice-wave {
+  flex: 0 0 auto;
+}
+
+.seen-voice-bubble :deep(.van-icon) {
+  font-size: 15px;
 }
 </style>

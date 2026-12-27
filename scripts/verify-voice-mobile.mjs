@@ -111,6 +111,34 @@ async function waitFor(checkFn, timeoutMs = 4000, intervalMs = 100) {
   return false;
 }
 
+/** 读取语音气泡内图标、声波与时长是否在同一行（flex 不换行且垂直居中） */
+async function voiceBubbleSingleRow(page) {
+  return page.evaluate(() => {
+    const bubble = document.querySelector("#chatRecordList .seen-voice-bubble");
+    if (!bubble) return {ok: false, detail: "未找到语音气泡"};
+    const css = getComputedStyle(bubble);
+    const icon = bubble.querySelector(".van-icon");
+    const wave = bubble.querySelector(".seen-voice-wave");
+    // 找到时长文本节点（非空文本）
+    const textNode = [...bubble.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && (node.textContent || "").trim());
+    if (!icon || !wave || !textNode) return {ok: false, detail: "气泡内容缺失"};
+    const range = document.createRange();
+    range.selectNodeContents(textNode);
+    const textRect = range.getBoundingClientRect();
+    const iconRect = icon.getBoundingClientRect();
+    const waveRect = wave.getBoundingClientRect();
+    const centerOf = (rect) => rect.top + rect.height / 2;
+    const drift = Math.max(
+      Math.abs(centerOf(iconRect) - centerOf(textRect)),
+      Math.abs(centerOf(waveRect) - centerOf(textRect))
+    );
+    // 同一行判定：不换行、垂直中心偏差小且时长未溢出气泡底部
+    const oneLine = css.flexWrap === "nowrap" && css.whiteSpace === "nowrap" && drift <= 4
+      && textRect.bottom <= bubble.getBoundingClientRect().bottom + 1;
+    return {ok: oneLine, detail: `flexWrap=${css.flexWrap} whiteSpace=${css.whiteSpace} drift=${drift.toFixed(1)}`};
+  });
+}
+
 /** 读取输入栏子列是否在同一行（按钮一行不换行） */
 async function inputBarSingleRow(page) {
   return page.evaluate(() => {
@@ -302,6 +330,8 @@ async function main() {
         && (await page.locator("#chatRecordList .seen-voice-wave").count()) === 1
         && ((await page.locator("#chatRecordList").textContent()) || "").includes('1"'), 5000);
       check("历史语音：从 REST 加载真实 WAV 并展示时长", historyLoaded, `voiceResourceCalls=${voiceResourceCalls}`);
+      const bubbleRow = await voiceBubbleSingleRow(page);
+      check("语音气泡：图标、声波与时长保持一行", bubbleRow.ok, bubbleRow.detail);
       await enterVoicePanel(page);
       const hintText = (await page.locator(".seen-voice-panel__hint").textContent())?.trim() || "";
       check("移动端提示：不依赖空格键与 Esc，改为触屏手势说明",
