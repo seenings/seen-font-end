@@ -107,6 +107,17 @@ async function main() {
     // 注入令牌、mock 麦克风与可控 visualViewport
     await context.addInitScript(() => {
       localStorage.setItem("seen-token", "mock-voice-panel-token");
+      // 本脚本验证桌面键盘交互：即使视口为移动尺寸，也强制声明精细指针（非触屏）以走空格/Esc 分支
+      const nativeMatchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        if (query.includes("pointer: coarse")) {
+          return {matches: false, media: query, addEventListener() {}, removeEventListener() {}};
+        }
+        if (query.includes("pointer: fine")) {
+          return {matches: true, media: query, addEventListener() {}, removeEventListener() {}};
+        }
+        return nativeMatchMedia(query);
+      };
       const vv = new EventTarget();
       const state = {height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, pageLeft: 0, pageTop: 0};
       Object.keys(state).forEach((key) => Object.defineProperty(vv, key, {get: () => state[key]}));
