@@ -49,7 +49,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
 | `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
 | `test` | Standalone test page entries (test page, multi-photo upload, IndexedDB photo title, photo cache); entry scripts live in `src/main/ts/test` |
-| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard show/hide to check chat layout |
+| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` simulates voice input interactions |
 
 ## 4 Key Design Decisions
 
@@ -97,7 +97,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 |---|---|
 | [README.md](README.md) | 项目介绍（简体中文） |
 | [README.en.md](README.en.md) | Project introduction (English, this file) |
-| [HELP.md](HELP.md) | Operations manual: one-click local dev and build, Git commit and tagging, npm publish, iOS keyboard simulation commands |
+| [HELP.md](HELP.md) | Operations manual: one-click local dev and build, Git commit and tagging, npm publish, simulation commands |
 | [Vite Configuration Reference](https://vitejs.dev/config/) | Official Vite configuration docs |
 
 ---

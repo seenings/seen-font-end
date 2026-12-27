@@ -201,7 +201,10 @@ const voiceSpan = (min: number, actual: number, max: number): number => {
           style="border: 0 solid; border-radius: 7px; text-align: center"
           @click="play(voice)"
       >
-        <van-icon name="volume"/>
+        <van-icon :name="playing ? 'pause-circle' : 'play-circle'"/>
+        <span :class="{'seen-voice-wave--playing': playing}" class="seen-voice-wave">
+          <i/><i/><i/><i/>
+        </span>
         {{ voice.seconds > 0 ? voice.seconds + '"' : '…' }}
       </van-col>
       <van-col
