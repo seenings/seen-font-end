@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import {computed} from "vue";
-import {NavBar as VanNavBar} from "vant";
 import {NumberKeyboard as VanNumberKeyboard} from "vant";
 import {useRoute} from "vue-router";
 
@@ -20,8 +19,8 @@ const isFixedShell = computed(() =>
 );
 </script>
 <template>
-  <!-- 开启顶部安全区适配 -->
-  <van-nav-bar safe-area-inset-top/>
+  <!-- 顶部安全区占位：只占系统安全区高度（刘海/状态栏），替代原空 van-nav-bar，消除页面顶部多余留白 -->
+  <div aria-hidden="true" class="seen-safe-area-top"/>
   <!-- 页面容器：普通页面内部滚动，全屏/固定底栏页面不滚动 -->
   <main class="seen-page" :class="{ 'seen-page--fixed': isFixedShell }">
     <router-view/>

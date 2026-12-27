@@ -60,6 +60,15 @@ body {
     background-color: var(--seen-white-color);
 }
 
+/* 顶部安全区占位：只占系统安全区高度（无刘海设备为 0），替代原空 van-nav-bar，
+ * 消除聊天页等页面顶部固定的 46px 留白，同时保留刘海屏状态栏避让 */
+.seen-safe-area-top {
+    flex: 0 0 auto;
+    width: 100%;
+    height: env(safe-area-inset-top, 0px);
+    background-color: var(--seen-white-color);
+}
+
 /* 4. 页面滚动容器：只有它滚动，滚动不向外传递 */
 .seen-page {
     flex: 1;
