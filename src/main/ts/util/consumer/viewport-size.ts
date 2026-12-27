@@ -50,18 +50,20 @@ export function useViewportSize() {
 
   // 旋转屏幕结束后强制刷新一次
   const onOrientationChange = () => onResize(true);
+  // 包装一层，避免 resize 事件对象被当成 force 参数；具名函数便于卸载时移除
+  const onVisualViewportResize = () => onResize();
+  const onWindowResize = () => onResize();
 
   onMounted(() => {
     // visualViewport 的 resize 比 window resize 更精准，优先监听
-    // 注意：事件回调会收到 Event 对象，必须包一层，避免被当成 force 参数
-    window.visualViewport?.addEventListener("resize", () => onResize());
-    window.addEventListener("resize", () => onResize());
+    window.visualViewport?.addEventListener("resize", onVisualViewportResize);
+    window.addEventListener("resize", onWindowResize);
     window.addEventListener("orientationchange", onOrientationChange);
   });
 
   onBeforeUnmount(() => {
-    window.visualViewport?.removeEventListener("resize", onResize);
-    window.removeEventListener("resize", onResize);
+    window.visualViewport?.removeEventListener("resize", onVisualViewportResize);
+    window.removeEventListener("resize", onWindowResize);
     window.removeEventListener("orientationchange", onOrientationChange);
   });
 

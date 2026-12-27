@@ -1,5 +1,6 @@
 <template>
-  <van-row :style="{ height: '50px' }" title="标题栏">
+  <div class="seen-chat-window">
+  <van-row class="seen-chat-header" title="标题栏">
     <van-col span="24">
       <van-nav-bar
           :title="toName"
@@ -28,18 +29,17 @@
   </van-row>
   <van-row
       v-if="sortLocalChatMessages.length === 0"
-      :style="{ height: height - 100 - 46 -16 + 'px' }"
+      class="seen-chat-messages"
       style="opacity: 0"
       title="无聊天内容时"
   >
     空白行
   </van-row>
-  <van-row v-else title="聊天记录列表">
+  <van-row v-else class="seen-chat-messages" title="聊天记录列表">
     <van-col
         id="chatRecordList"
-        :style="{ height: height - 100 - 46 - 16 + 'px' }"
+        class="seen-chat-record-list"
         span="24"
-        style="overflow-y: scroll"
     >
       <!--倒序-->
       <van-row
@@ -119,7 +119,7 @@
       <seen-blank-row title="聊天记录底部行"/>
     </van-col>
   </van-row>
-  <van-row :style="{ height: '50px' }" title="聊天输入框">
+  <van-row class="seen-chat-input-bar" title="聊天输入框">
     <van-col span="20">
       <van-row v-if="valueType === ContentType.TEXT">
         <van-col span="5">
@@ -184,13 +184,13 @@
       :result="interpretResult"
       @reload="onReloadInterpret"
   />
+  </div>
 </template>
 
 <script lang="ts" setup>
 import {computed, nextTick, onMounted, onUnmounted, toRaw, type Ref, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 
-import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import {useNow} from "@vueuse/core";
 import {type UploaderFileListItem, type UploaderInstance} from "vant";
 import {showDialog, showNotify, showToast} from "vant";
@@ -229,7 +229,6 @@ import {VoiceUtil} from "../../../../ts/util/voice-util.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
 
-const {height} = useViewportSize();
 const route = useRoute();
 
 const pageUserId = Number(route.query.pageUserId);
@@ -1257,6 +1256,37 @@ onMounted(() => {
 });
 </script>
 <style>
+/* 聊天页改为纵向弹性布局：头部与输入栏固定，消息区自适应剩余可视高度；
+ * 软键盘弹出时 #app 跟随 visualViewport 收缩，消息区自动收缩而不会被顶出可视区 */
+.seen-chat-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.seen-chat-header,
+.seen-chat-input-bar {
+  flex: 0 0 auto;
+  min-height: 50px;
+}
+
+.seen-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.seen-chat-record-list {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
 .van-uploader__wrapper {
   display: block;
 }
