@@ -27,7 +27,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 |---|---|---|
 | `consumer/index` | WelcomePage / LoginPage / BasicInfo / PageNotFound | Welcome page, login page, basic info, 404 |
 | `consumer/first` | MainSwipe / ChatList / SettingPage | Home (swipe left/right through recommended users), chat list, settings (bottom three-tab navigation) |
-| `consumer/chat` | ChatWindow | Chat window supporting text / image / voice / video messages; the "Interpret" entry appears once enabled in Settings, and new messages automatically trigger classical-quotation interpretation of the recent dialogue; messages render in three states: loading placeholder / load failed / unrecognized; the `consumer/first` settings page hosts the interpretation switch and privacy agreement consent |
+| `consumer/chat` | ChatWindow | Chat window supporting text / image / voice / video messages; while typing, the draft is throttled and pushed to the peer in real time over SSE `typing` events, and the peer's draft text is shown live above the input bar (auto-hidden on expiry, clearing or new message arrival); the "Interpret" entry appears once enabled in Settings, and new messages automatically trigger classical-quotation interpretation of the recent dialogue; messages render in three states: loading placeholder / load failed / unrecognized; the `consumer/first` settings page hosts the interpretation switch and privacy agreement consent |
 | `consumer/introduce` | PersonIntroduce / EditPersonIntroduce / EditTag / EditUserPhoto | View and edit personal introduction, edit tags, edit photos |
 | `consumer/info` | EditBasicInformation | Edit basic profile |
 | `consumer/friend` | SendUserInfo / RecUserInfo | Send / receive friend information |
@@ -49,7 +49,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
 | `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
 | `test` | Standalone test page entries (test page, multi-photo upload, IndexedDB photo title, photo cache); entry scripts live in `src/main/ts/test` |
-| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback |
+| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback, `verify-typing-draft.mjs` verifies real-time chat typing draft sync |
 
 ## 4 Key Design Decisions
 
@@ -84,6 +84,12 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 1. VSCode is recommended, with Volar and TypeScript Vue Plugin (Volar) installed and the legacy Vetur disabled;
 2. Volar can take over the TS service to speed up compilation: run `Extensions: Show Built-in Extensions` from the command palette → disable `TypeScript and JavaScript Language Features` (workspace) → `Developer: Reload Window`;
 3. TypeScript cannot recognize `.vue` files out of the box; type checking uses `vue-tsc` instead of plain `tsc`, and the editor relies on Volar for component types.
+
+### 4.6 Real-Time Chat Typing Draft Sync
+
+1. The sender watches the text input `currentInputText` and uses `createTypingDraftScheduler` to throttle calls to `POST /seen/sse-v1/chat/two-chat/typing` with body `{toUserId, text}` (first character sent immediately, updates coalesced within a 250ms window, text trimmed and truncated to 500 characters); clearing the input, leaving text input mode, sending a message or leaving the chat page pushes an empty draft so the peer hides the preview;
+2. The receiver listens for the named `typing` event on the chat page's existing SSE connection (the default event remains the message ID push for old-client compatibility), accepts only events whose `fromUserId` equals the current chat peer, and shows "对方正在输入" plus the live draft text above the input bar (line breaks preserved, long drafts auto-scroll to the bottom); the preview hides on an empty draft, after 6 seconds without updates, or when a new message arrives;
+3. Drafts are pushed in memory through `seen-socket` without persistence; sender-side network errors are ignored silently and never affect normal message sending.
 
 ## 5 Versioning and Release Conventions
 

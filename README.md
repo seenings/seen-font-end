@@ -27,7 +27,7 @@
 |---|---|---|
 | `consumer/index` | WelcomePage / LoginPage / BasicInfo / PageNotFound | 欢迎页、登录页、基础信息、404 |
 | `consumer/first` | MainSwipe / ChatList / SettingPage | 主页（左右滑动推荐用户）、聊天列表、设置（底部三栏导航） |
-| `consumer/chat` | ChatWindow | 聊天窗口，支持文本 / 图片 / 语音 / 视频消息；导航栏「解读」入口在设置开启后显示，新消息到达自动用古文解读最近对话；消息区分「加载中占位 / 加载失败 / 无法识别」三态；`consumer/first` 设置页提供解读开关与隐私协议确认 |
+| `consumer/chat` | ChatWindow | 聊天窗口，支持文本 / 图片 / 语音 / 视频消息；输入文字时节流把草稿经 SSE `typing` 事件实时推送给对方，并在输入栏上方实时展示对方正在输入的文字（过期、清空或新消息到达自动隐藏）；导航栏「解读」入口在设置开启后显示，新消息到达自动用古文解读最近对话；消息区分「加载中占位 / 加载失败 / 无法识别」三态；`consumer/first` 设置页提供解读开关与隐私协议确认 |
 | `consumer/introduce` | PersonIntroduce / EditPersonIntroduce / EditTag / EditUserPhoto | 个人介绍浏览与编辑、标签编辑、照片编辑 |
 | `consumer/info` | EditBasicInformation | 编辑基本资料 |
 | `consumer/friend` | SendUserInfo / RecUserInfo | 发送 / 接收好友信息 |
@@ -49,7 +49,7 @@
 | `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
 | `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
-| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路 |
+| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路、`verify-typing-draft.mjs` 验证聊天输入草稿实时同步 |
 
 ## 4 关键设计
 
@@ -84,6 +84,12 @@
 1. 推荐 VSCode，安装 Volar 与 TypeScript Vue Plugin (Volar)，并禁用旧版 Vetur；
 2. 可让 Volar 接管 TS 服务以提升编译速度：命令面板执行 `Extensions: Show Built-in Extensions` → 禁用 `TypeScript and JavaScript Language Features`（工作区）→ `Developer: Reload Window`；
 3. TS 默认无法识别 `.vue`，类型校验使用 `vue-tsc` 替代原生 `tsc`，编辑器依赖 Volar 识别组件类型。
+
+### 4.6 聊天输入草稿实时同步
+
+1. 发送端监听文本输入框 `currentInputText`，经 `createTypingDraftScheduler` 节流（首字立即、窗口内合并为最新、250ms 窗口）调用 `POST /seen/sse-v1/chat/two-chat/typing`，请求体 `{toUserId, text}`，文字去首尾空白并截断到 500 字符；清空输入框、切换离开文本输入态、发送消息与离开聊天页时推送空草稿通知对方隐藏；
+2. 接收端在聊天页既有 SSE 连接上监听命名事件 `typing`（默认事件仍为消息 ID 推送，保持旧客户端兼容），仅接受 `fromUserId` 等于当前聊天对象的事件，在输入栏上方展示「对方正在输入」与实时草稿文字（保留换行、长草稿自动滚到底部）；空草稿、对方停止输入超过 6 秒或收到新消息后自动隐藏；
+3. 草稿仅在内存中经 `seen-socket` 推送不落库，发送端网络异常静默忽略，不影响正常消息发送。
 
 ## 5 版本与发布规范
 

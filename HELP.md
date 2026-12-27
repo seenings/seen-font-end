@@ -136,3 +136,11 @@ node scripts/verify-voice-panel.mjs
 ```powershell
 node scripts/verify-voice-mobile.mjs
 ```
+
+### 4. 聊天输入草稿实时同步验证
+
+用可控 EventSource 桩与双聊天页，验证发送端输入草稿节流推送（首字立即、窗口内合并、清空与发送后推送空草稿），以及接收端实时展示对方输入文字、过滤非当前聊天对象、保留换行、空草稿/过期/新消息到达自动隐藏：
+
+```powershell
+node scripts/verify-typing-draft.mjs
+```
