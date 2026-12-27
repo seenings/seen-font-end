@@ -49,7 +49,7 @@
 | `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
 | `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
-| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路、`verify-typing-draft.mjs` 验证聊天输入草稿实时同步 |
+| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路、`verify-typing-draft.mjs` 验证聊天输入草稿实时同步、`verify-login-sms-switch.mjs` 验证登录页验证码开关 |
 
 ## 4 关键设计
 
@@ -90,6 +90,11 @@
 1. 发送端监听文本输入框 `currentInputText`，经 `createTypingDraftScheduler` 节流（首字立即、窗口内合并为最新、250ms 窗口）调用 `POST /seen/sse-v1/chat/two-chat/typing`，请求体 `{toUserId, text}`，文字去首尾空白并截断到 500 字符；清空输入框、切换离开文本输入态、发送消息与离开聊天页时推送空草稿通知对方隐藏；
 2. 接收端在聊天页既有 SSE 连接上监听命名事件 `typing`（默认事件仍为消息 ID 推送，保持旧客户端兼容），仅接受 `fromUserId` 等于当前聊天对象的事件，在输入栏上方展示「对方正在输入」与实时草稿文字（保留换行、长草稿自动滚到底部）；空草稿、对方停止输入超过 6 秒或收到新消息后自动隐藏；
 3. 草稿仅在内存中经 `seen-socket` 推送不落库，发送端网络异常静默忽略，不影响正常消息发送。
+
+### 4.7 登录页验证码登录开关
+
+1. 登录页默认关闭「使用验证码登录」开关，保持手机号直接登录；打开开关后展示「短信验证码」输入框与「发送验证码」按钮（请求 `POST /seen/public-v1/login/send-code` 获取 `smsId` 并进入 60 秒倒计时）；
+2. 登录请求 `POST /seen/public-v1/login/phone` 提交 `{phone, smsCode, smsId}`，开启开关时前端校验验证码非空；关闭开关会清空验证码与 `smsId`、停止倒计时并恢复手机号可编辑。
 
 ## 5 版本与发布规范
 

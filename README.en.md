@@ -49,7 +49,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
 | `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
 | `test` | Standalone test page entries (test page, multi-photo upload, IndexedDB photo title, photo cache); entry scripts live in `src/main/ts/test` |
-| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback, `verify-typing-draft.mjs` verifies real-time chat typing draft sync |
+| `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback, `verify-typing-draft.mjs` verifies real-time chat typing draft sync, `verify-login-sms-switch.mjs` verifies the login page SMS code switch |
 
 ## 4 Key Design Decisions
 
@@ -90,6 +90,11 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 1. The sender watches the text input `currentInputText` and uses `createTypingDraftScheduler` to throttle calls to `POST /seen/sse-v1/chat/two-chat/typing` with body `{toUserId, text}` (first character sent immediately, updates coalesced within a 250ms window, text trimmed and truncated to 500 characters); clearing the input, leaving text input mode, sending a message or leaving the chat page pushes an empty draft so the peer hides the preview;
 2. The receiver listens for the named `typing` event on the chat page's existing SSE connection (the default event remains the message ID push for old-client compatibility), accepts only events whose `fromUserId` equals the current chat peer, and shows "对方正在输入" plus the live draft text above the input bar (line breaks preserved, long drafts auto-scroll to the bottom); the preview hides on an empty draft, after 6 seconds without updates, or when a new message arrives;
 3. Drafts are pushed in memory through `seen-socket` without persistence; sender-side network errors are ignored silently and never affect normal message sending.
+
+### 4.7 Login Page SMS Code Switch
+
+1. The "使用验证码登录" (Use SMS code to log in) switch on the login page is off by default, keeping direct phone-number login; turning it on reveals the "短信验证码" (SMS code) input and the "发送验证码" (Send code) button (calls `POST /seen/public-v1/login/send-code` to obtain `smsId` and starts a 60-second countdown);
+2. The login request `POST /seen/public-v1/login/phone` submits `{phone, smsCode, smsId}`, and the frontend requires a non-empty code while the switch is on; turning the switch off clears the code and `smsId`, stops the countdown and makes the phone field editable again.
 
 ## 5 Versioning and Release Conventions
 
