@@ -16,10 +16,21 @@
             placeholder="请输入手机号"
             required
         />
+        <!-- 验证码登录开关：默认关闭保持手机号直接登录，开启后展示验证码输入与发送按钮 -->
+        <van-cell center class="seen-sms-login-switch" title="使用验证码登录">
+          <template #right-icon>
+            <van-switch
+                aria-label="使用验证码登录"
+                :model-value="smsLoginEnabled"
+                size="22"
+                @update:model-value="onSmsLoginSwitch"
+            />
+          </template>
+        </van-cell>
         <van-field
             id="login-sms-code"
             autocomplete="one-time-code"
-            v-if="false"
+            v-if="smsLoginEnabled"
             v-model="data.smsCode"
             :disabled="data.sendCodeBefore"
             :placeholder="data.smsCodeDesc"
@@ -75,10 +86,12 @@ import {useViewportSize} from "../../../../ts/util/consumer/viewport-size.ts";
 import type {AxiosResponse} from "axios";
 import {
   Button as VanButton,
+  Cell as VanCell,
   Col as VanCol,
   CountDown as VanCountDown,
   Field as VanField,
   Row as VanRow,
+  Switch as VanSwitch,
   showToast,
 } from "vant";
 import {ref} from "vue";
@@ -125,6 +138,11 @@ const resolveRedirect = (): string | undefined => {
 };
 
 const countDown = ref();
+/**
+ * 是否开启验证码登录：默认关闭（保持原有手机号直接登录），
+ * 开启后展示短信验证码输入框与「发送验证码」按钮。
+ */
+const smsLoginEnabled = ref(false);
 const data = ref({
   time: 60000, //60秒验证
   smsCode: !envService.isProd() ? "123456" : "",
@@ -139,7 +157,27 @@ const onFinish = () => {
   data.value.sendCodeBefore = true;
 };
 const onLoginClick = () => {
+  // 开启验证码登录时要求先填写验证码，避免空码提交
+  if (smsLoginEnabled.value && !data.value.smsCode.trim()) {
+    showToast("请输入短信验证码");
+    return;
+  }
   return login();
+};
+/**
+ * 切换验证码登录开关：关闭时收起验证码输入并复位验证码与倒计时状态。
+ *
+ * @param enabled 开关新状态
+ */
+const onSmsLoginSwitch = (enabled: boolean) => {
+  smsLoginEnabled.value = enabled;
+  // 关闭开关：清空验证码与验证码凭据，停止倒计时并恢复手机号可编辑
+  if (!enabled) {
+    data.value.smsCode = "";
+    data.value.smsId = "";
+    data.value.sendCodeBefore = true;
+    countDown.value?.reset?.();
+  }
 };
 /**
  * 登录后同步用户时区：服务端已有时区则缓存到本地；
@@ -234,6 +272,11 @@ const login = () => {
 };
 
 const sendCode = () => {
+  // 手机号为空时不发请求，直接提示用户补全
+  if (!data.value.phone.trim()) {
+    showToast("请输入手机号");
+    return;
+  }
   const config = {
     ...API_PUBLIC.sendCode,
     params: {phone: data.value.phone},

@@ -144,3 +144,11 @@ node scripts/verify-voice-mobile.mjs
 ```powershell
 node scripts/verify-typing-draft.mjs
 ```
+
+### 5. 登录页验证码登录开关验证
+
+验证登录页默认不展示验证码输入框与发送按钮、打开开关后展示验证码输入与发送按钮、发送验证码携带手机号并进入倒计时、关闭开关复位验证码与倒计时、验证码登录请求携带手机号与验证码及 `smsId` 并保存令牌：
+
+```powershell
+node scripts/verify-login-sms-switch.mjs
+```
