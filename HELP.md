@@ -108,3 +108,13 @@ npm publish --access public
 ```
 
 > 说明：本地发布前须先确认 `package.json` 的 `version` 已按第一节更新，且 `npm test`、`npm run build` 均通过。
+
+## 四、iOS 软键盘模拟验证（一键执行）
+
+在 Windows 本机用 Chromium 模拟 iPhone 视口与 `visualViewport` 变化，验证键盘弹出、视口上推、iOS 26 `offsetTop` 残留与键盘收起场景下的聊天页布局，并输出截图：
+
+```powershell
+node scripts/verify-ios-keyboard.mjs
+```
+
+> 说明：脚本基于 `dist` 产物启动临时静态服务并拦截后端接口，执行前需先完成第一节构建；截图输出到 `test-output/ios-keyboard/`（已加入 `.gitignore`）。该模拟不能替代 iOS Safari 真机验证。
