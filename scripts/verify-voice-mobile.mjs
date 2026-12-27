@@ -332,6 +332,19 @@ async function main() {
       check("历史语音：从 REST 加载真实 WAV 并展示时长", historyLoaded, `voiceResourceCalls=${voiceResourceCalls}`);
       const bubbleRow = await voiceBubbleSingleRow(page);
       check("语音气泡：图标、声波与时长保持一行", bubbleRow.ok, bubbleRow.detail);
+      // 顶部留白回归：外壳只保留系统安全区占位，不再渲染空导航栏，聊天标题栏紧贴可视区顶部
+      const topLayout = await page.evaluate(() => {
+        const header = document.querySelector(".seen-chat-window .seen-chat-header");
+        const safeAreaHeight = document.querySelector(".seen-safe-area-top")?.getBoundingClientRect().height ?? -1;
+        return {
+          headerTop: header ? Math.round(header.getBoundingClientRect().top) : -1,
+          safeAreaHeight: Math.round(safeAreaHeight),
+          emptyNavCount: document.querySelectorAll("#app > .van-nav-bar").length,
+        };
+      });
+      check("聊天窗口顶部无多余留白：标题栏紧贴可视区顶部且无空导航栏",
+          topLayout.headerTop === topLayout.safeAreaHeight && topLayout.safeAreaHeight === 0 && topLayout.emptyNavCount === 0,
+          JSON.stringify(topLayout));
       await enterVoicePanel(page);
       const hintText = (await page.locator(".seen-voice-panel__hint").textContent())?.trim() || "";
       check("移动端提示：不依赖空格键与 Esc，改为触屏手势说明",
