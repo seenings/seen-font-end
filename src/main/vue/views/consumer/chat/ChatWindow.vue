@@ -119,6 +119,38 @@
       <seen-blank-row title="聊天记录底部行"/>
     </van-col>
   </van-row>
+  <!-- 录音态面板：参考微信式交互，居中蓝色圆形麦克风 + 时长/声波 + 提示文案 -->
+  <van-row v-if="voicePanelOpen" class="seen-voice-panel" title="录音面板">
+    <van-col span="24" class="seen-voice-panel__body">
+      <button
+          :class="{'seen-voice-mic--recording': recording}"
+          aria-label="按住说话"
+          class="seen-voice-mic seen-voice-mic--panel"
+          type="button"
+          @pointercancel.prevent="onVoicePointerUp(true)"
+          @pointerdown.prevent="onVoicePointerDown"
+          @pointerleave="onVoicePointerUp()"
+          @pointerup.prevent="onVoicePointerUp()"
+      >
+        <!-- 麦克风图标：内联 SVG，避免依赖图标库缺失 mic 图标 -->
+        <svg aria-hidden="true" fill="none" height="26" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="26">
+          <rect height="12" rx="3" width="6" x="9" y="2"/>
+          <path d="M5 10a7 7 0 0 0 14 0"/>
+          <path d="M12 17v5"/>
+          <path d="M8 22h8"/>
+        </svg>
+      </button>
+      <div class="seen-voice-panel__status">
+        <!-- 录音中展示动态声波，未开始录音时展示静态占位 -->
+        <span :class="{'seen-voice-wave--playing': recording}" class="seen-voice-wave">
+          <i/><i/><i/><i/>
+        </span>
+        <span class="seen-voice-panel__duration">{{ formatVoiceDuration(recordingSeconds) }}</span>
+      </div>
+      <div class="seen-voice-panel__hint">按住空格键开始说话，按 Esc 键或点击退出</div>
+    </van-col>
+  </van-row>
   <van-row class="seen-chat-input-bar" title="聊天输入框">
     <van-col span="20">
       <van-row v-if="valueType === ContentType.TEXT">
@@ -150,18 +182,30 @@
           </van-uploader>
         </van-col>
       </van-row>
-      <van-row v-if="valueType === ContentType.VOICE">
+      <van-row v-if="valueType === ContentType.VOICE" class="seen-voice-entry-row">
         <van-col span="5">
           <van-icon name="volume-o" size="3rem" @click="changeValueType"/>
         </van-col>
-        <van-col span="19">
-          <van-button
-              :type="recording ? 'success' : 'default'"
-              block
-              @click="onClickRecord"
+        <van-col class="seen-voice-entry" span="19">
+          <!-- 小圆麦克风入口：点击进入录音态；面板展开时改为状态文案，避免重复展示麦克风 -->
+          <button
+              v-if="!voicePanelOpen"
+              aria-label="语音输入"
+              class="seen-voice-mic seen-voice-mic--entry"
+              type="button"
+              @click="openVoicePanel"
           >
-            {{ recording ? "点击停止" : "点击说话" }}
-          </van-button>
+            <svg aria-hidden="true" fill="none" height="18" stroke="currentColor"
+                 stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="18">
+              <rect height="12" rx="3" width="6" x="9" y="2"/>
+              <path d="M5 10a7 7 0 0 0 14 0"/>
+              <path d="M12 17v5"/>
+              <path d="M8 22h8"/>
+            </svg>
+          </button>
+          <span class="seen-voice-entry__label">
+            {{ voicePanelOpen ? (recording ? "正在录音，松开空格发送" : "按住空格键开始说话") : "点击麦克风说话" }}
+          </span>
         </van-col>
       </van-row>
     </van-col>
@@ -171,6 +215,12 @@
           type="primary"
           @click="onSendClick"
       >发送
+      </van-button>
+      <van-button
+          v-else-if="voicePanelOpen"
+          type="default"
+          @click="exitVoicePanel"
+      >退出
       </van-button>
     </van-col>
   </van-row>
@@ -226,6 +276,12 @@ import photoService from "../../../../ts/service/cosumer/photo/photo-service";
 import PhotoUtil from "../../../../ts/util/consumer/photo/photo-util.ts";
 import {MediaUtil} from "../../../../ts/util/media-util.ts";
 import {VoiceUtil} from "../../../../ts/util/voice-util.ts";
+import {
+  formatVoiceDuration,
+  isVoiceEndKey,
+  isVoiceExitKey,
+  isVoiceStartKey,
+} from "../../../../ts/util/voice-input.ts";
 import {envService} from "../../../../ts/config/sys/env";
 import {ajaxService} from "../../../../ts/config/sys/ajax";
 
@@ -274,6 +330,10 @@ const recordingSeconds = computed(() =>
 );
 
 const recording = ref(false);
+// 录音面板是否展开：参考微信式「按住空格说话」交互
+const voicePanelOpen = ref(false);
+// 是否正在取消录音：Esc 或点击退出时置位，onstop 中据此丢弃音频、不上传
+let cancelingVoice = false;
 const onOversize = () => {
   showToast("文件大小不能超过 20mb");
 };
@@ -382,6 +442,8 @@ const uploadPhoto = (file: File): Promise<number> => {
 };
 
 const onVoiceStart = () => {
+  // 新一轮录音开始时清除上一次的取消标记
+  cancelingVoice = false;
   // 前置能力检测：非 HTTPS 环境 navigator.mediaDevices 为 undefined，直接访问会抛同步 TypeError
   const support = MediaUtil.checkRecordingSupport();
   if (!support.supported) {
@@ -427,6 +489,13 @@ const onVoiceStart = () => {
           // 无论成功与否先释放麦克风占用
           MediaUtil.stopStream(mediaStream);
           mediaStream = null;
+          // 取消录音（Esc / 点击退出）：丢弃已采集数据，不进入聊天列表也不上传
+          if (cancelingVoice) {
+            cancelingVoice = false;
+            chunks = [];
+            recordingStartedAt.value = 0;
+            return;
+          }
           // 未采集到有效数据（如刚启动即停止或中途异常）时不上传空文件
           if (chunks.length === 0) {
             recordingStartedAt.value = 0;
@@ -498,14 +567,65 @@ const onVoiceStart = () => {
         startingVoice.value = false;
       });
 };
-const onClickRecord = () => {
-  if (recording.value === false) {
-    onVoiceStart();
-  } else {
+/** 打开录音面板：进入微信式「按住空格说话」态 */
+const openVoicePanel = () => {
+  voicePanelOpen.value = true;
+};
+/** 退出录音面板：若正在录音则取消发送，并恢复文本输入框 */
+const exitVoicePanel = () => {
+  voicePanelOpen.value = false;
+  if (recording.value) {
+    cancelingVoice = true;
     onVoiceEnd();
   }
+  valueType.value = ContentType.TEXT;
 };
-const onVoiceEnd = () => {
+/** 圆按钮按下：开始录音（桌面与移动端 H5 统一走 Pointer Events） */
+const onVoicePointerDown = () => {
+  if (!voicePanelOpen.value || recording.value) {
+    return;
+  }
+  onVoiceStart();
+};
+/** 圆按钮松开或移出：结束录音并发送；cancel 为 true 时取消发送 */
+const onVoicePointerUp = (cancel = false) => {
+  if (!recording.value) {
+    return;
+  }
+  onVoiceEnd(cancel);
+};
+/** 空格按下开始录音、Esc 退出；输入框聚焦时不劫持按键 */
+const onVoiceKeyDown = (event: KeyboardEvent) => {
+  if (!voicePanelOpen.value) {
+    return;
+  }
+  const tag = (document.activeElement?.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA") {
+    return;
+  }
+  if (isVoiceExitKey(event)) {
+    event.preventDefault();
+    exitVoicePanel();
+    return;
+  }
+  if (isVoiceStartKey(event)) {
+    event.preventDefault();
+    onVoiceStart();
+  }
+};
+/** 空格松开结束录音并发送 */
+const onVoiceKeyUp = (event: KeyboardEvent) => {
+  if (!voicePanelOpen.value || !isVoiceEndKey(event)) {
+    return;
+  }
+  event.preventDefault();
+  onVoiceEnd();
+};
+/** 结束录音：markCancel 时仅丢弃音频不上传 */
+const onVoiceEnd = (markCancel = false) => {
+  if (markCancel) {
+    cancelingVoice = true;
+  }
   // 仅录音器存在且处于录制状态才 stop，避免未初始化或重复停止抛异常
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     mediaRecorder.stop();
@@ -533,6 +653,14 @@ const isSending = (localChatMessage: LocalChatMessage): boolean => {
 };
 
 const changeValueType = () => {
+  // 切换输入类型时先收起录音面板，正在录音则取消发送
+  if (voicePanelOpen.value) {
+    voicePanelOpen.value = false;
+    if (recording.value) {
+      cancelingVoice = true;
+      onVoiceEnd();
+    }
+  }
   valueType.value = (valueType.value % 3) + 1;
 };
 const getText = (localChatMessage: LocalChatMessage): string => {
@@ -1211,7 +1339,11 @@ eventSourceByTwoChat.onmessage = function (event) {
 // 组件卸载时关闭 SSE，避免反复进出聊天页累积多条连接导致消息重复推送
 onUnmounted(() => {
   eventSourceByTwoChat.close();
+  // 卸载时移除全局键盘监听，避免离开聊天页后空格仍触发录音
+  window.removeEventListener("keydown", onVoiceKeyDown);
+  window.removeEventListener("keyup", onVoiceKeyUp);
   // 离开页面时若仍在录音，停止录音器并释放麦克风，避免后台占用与卸载后继续上传
+  cancelingVoice = true;
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     mediaRecorder.onstop = null;
     mediaRecorder.stop();
@@ -1253,6 +1385,9 @@ onMounted(() => {
   getUserInfo();
   userIdToUserMainInfo();
   userIdToHistoryId();
+  // 注册录音态的空格 / Esc 全局键盘监听
+  window.addEventListener("keydown", onVoiceKeyDown);
+  window.addEventListener("keyup", onVoiceKeyUp);
 });
 </script>
 <style>
@@ -1269,6 +1404,93 @@ onMounted(() => {
 .seen-chat-input-bar {
   flex: 0 0 auto;
   min-height: 50px;
+}
+
+/* 底部操作栏始终单行，不换行、不错位 */
+.seen-chat-input-bar {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+/* 录音面板：微信式居中圆形麦克风 + 时长/声波 + 提示文案 */
+.seen-voice-panel {
+  flex: 0 0 auto;
+  background-color: var(--seen-white-color);
+  border-top: 1px solid var(--seen-info-color);
+}
+
+.seen-voice-panel__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 10px;
+}
+
+/* 圆形蓝色麦克风按钮：面板内大圆，输入栏入口小圆 */
+.seen-voice-mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--seen-primary-color);
+  color: var(--seen-white-color);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.seen-voice-mic--panel {
+  width: 64px;
+  height: 64px;
+}
+
+.seen-voice-mic--entry {
+  width: 36px;
+  height: 36px;
+}
+
+.seen-voice-mic--recording {
+  animation: seen-voice-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes seen-voice-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(67, 125, 232, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(67, 125, 232, 0);
+  }
+}
+
+.seen-voice-entry-row {
+  align-items: center;
+}
+
+.seen-voice-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seen-voice-entry__label {
+  font-size: 0.875rem;
+  color: var(--seen-info-color);
+}
+
+.seen-voice-panel__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  color: var(--seen-primary-color);
+  font-size: 0.875rem;
+}
+
+.seen-voice-panel__hint {
+  font-size: 0.8125rem;
+  color: var(--seen-info-color);
+  text-align: center;
 }
 
 .seen-chat-messages {

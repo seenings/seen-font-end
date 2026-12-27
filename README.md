@@ -49,7 +49,7 @@
 | `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
 | `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
-| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘弹出/收起验证聊天页布局 |
+| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 模拟录音输入区交互 |
 
 ## 4 关键设计
 
@@ -97,7 +97,7 @@
 |---|---|
 | [README.md](README.md) | 项目介绍（简体中文，本文件） |
 | [README.en.md](README.en.md) | Project introduction (English) |
-| [HELP.md](HELP.md) | 操作运维手册：一键本地开发与构建、Git 提交与打标签、NPM 发布、iOS 软键盘模拟验证命令 |
+| [HELP.md](HELP.md) | 操作运维手册：一键本地开发与构建、Git 提交与打标签、NPM 发布、模拟验证命令 |
 | [Vite 配置参考](https://vitejs.dev/config/) | Vite 官方配置文档 |
 
 ---
