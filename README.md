@@ -49,13 +49,14 @@
 | `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
 | `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
+| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘弹出/收起验证聊天页布局 |
 
 ## 4 关键设计
 
 ### 4.1 类 App 体验（PWA + 视口锁定）
 
 1. `index.html` 声明 `viewport-fit=cover`、`theme-color`、`apple-mobile-web-app-*`、`manifest`、`favicon.svg`，添加到主屏幕后以 standalone 全屏运行；
-2. 全局锁定视口：`html/body` 禁止整页滚动与回弹（`overflow: hidden` + `overscroll-behavior: none`），`body` 采用 `position: fixed` 防止地址栏收缩带动布局，`#app` 高度取 `100dvh`；
+2. 全局锁定视口：`html/body` 禁止整页滚动与回弹（`overflow: hidden` + `overscroll-behavior: none`），`body` 采用 `position: fixed` 并通过 `visualViewport` 同步 `--seen-vv-height` / `--seen-vv-offset-top` 驱动高度与顶部偏移，`#app` 高度跟随该变量；
 3. 页面内容统一放进 `.seen-page` 滚动容器（`overscroll-behavior: contain`，滚动不向外传递）；自带固定底栏的页面使用 `.seen-page--fixed` 自行分配高度；
 4. `useViewportSize` 替代 `useWindowSize`：优先读取 `visualViewport`，变化小于 120px 视为地址栏抖动直接忽略，仅屏幕旋转 / 软键盘等大幅变化才更新。
 
@@ -96,7 +97,7 @@
 |---|---|
 | [README.md](README.md) | 项目介绍（简体中文，本文件） |
 | [README.en.md](README.en.md) | Project introduction (English) |
-| [HELP.md](HELP.md) | 操作运维手册：一键本地开发与构建、Git 提交与打标签、NPM 发布命令 |
+| [HELP.md](HELP.md) | 操作运维手册：一键本地开发与构建、Git 提交与打标签、NPM 发布、iOS 软键盘模拟验证命令 |
 | [Vite 配置参考](https://vitejs.dev/config/) | Vite 官方配置文档 |
 
 ---
