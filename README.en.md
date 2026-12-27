@@ -29,7 +29,7 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `consumer/first` | MainSwipe / ChatList / SettingPage | Home (swipe left/right through recommended users), chat list, settings (bottom three-tab navigation) |
 | `consumer/chat` | ChatWindow | Chat window supporting text / image / voice / video messages; while typing, the draft is throttled and pushed to the peer in real time over SSE `typing` events, and the peer's draft text is shown live above the input bar (auto-hidden on expiry, clearing or new message arrival); the "Interpret" entry appears once enabled in Settings, and new messages automatically trigger classical-quotation interpretation of the recent dialogue; messages render in three states: loading placeholder / load failed / unrecognized; the `consumer/first` settings page hosts the interpretation switch and privacy agreement consent |
 | `consumer/introduce` | PersonIntroduce / EditPersonIntroduce / EditTag / EditUserPhoto | View and edit personal introduction, edit tags, edit photos |
-| `consumer/info` | EditBasicInformation | Edit basic profile |
+| `consumer/info` | EditBasicInformation | Edit basic profile (the company field popup includes a company-name suggestion dropdown and entry reporting) |
 | `consumer/friend` | SendUserInfo / RecUserInfo | Send / receive friend information |
 | `consumer/sys` | AboutSeen / PrivacySecurity | About 转觅; Privacy & Security (two parallel Markdown agreement entries: the Privacy Protection Guide and the Dialogue Interpretation Privacy Agreement) |
 
@@ -96,6 +96,13 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 1. The login page no longer shows the "使用验证码登录" (Use SMS code to log in) switch or the SMS code input; the phone tab logs in directly with the phone number (calls `POST /seen/public-v1/login/phone`; SMS verification is disabled by default);
 2. The login page provides two tabs, "手机号登录" (Phone login) and "邮箱验证码登录" (Email code login); the email tab shows the email field, the email code field and the "发送验证码" (Send code) button with a 60-second countdown (the email field is locked while counting down); clicking "发送验证码" calls `POST /seen/public-v1/login/email/send-code?email=...` to obtain a `codeId`;
 3. Email format is validated client-side first (matching the backend rules: trimmed, lowercased, at most 128 characters, valid email format); empty or malformed emails are rejected without a request; clicking "登录 / 注册" (Login / Register) calls `POST /seen/public-v1/login/email` with `{email, codeId, code}`; the backend registers the email automatically on first login and logs in directly for existing emails, then the client stores the token and syncs the time zone.
+
+### 4.8 Company-Name Suggestions
+
+1. While the user types in the company field of the "编辑基础资料 → 公司" (Edit basic profile → Company) popup, the client calls `GET /seen/rest-v1/user/company-name/suggest?keyword=...` after a 250 ms debounce; an empty or whitespace-only input sends no request and clears the dropdown; responses are discarded by sequence number so a slow response cannot overwrite newer input;
+2. Suggestions returned by the backend are listed under the field; tapping one fills the field and collapses the list; closing the popup or confirming clears the suggestions and any pending timer;
+3. Tapping "确定" (Confirm) silently reports the company name via `POST /seen/rest-v1/user/company-name/record?companyName=...` (nothing is reported when it normalises to empty, and failures never block saving); the backend writes it to Redis and persists it asynchronously to MySQL only when it is not already in the dictionary;
+4. The matching rules live in `src/main/ts/util/consumer/company-name-util.ts` (keyword normalisation, whether to suggest, request parameter building), covered by `src/test/ts/company-name-util.spec.ts`.
 
 ## 5 Versioning and Release Conventions
 

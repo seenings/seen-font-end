@@ -96,6 +96,16 @@ export const API_BASIC_INFO = {
         url: "/seen/rest-v1/user/self-info/self-time-zone",
         method: "post",
     },
+    /** 按输入关键字联想公司名称（关键字为空时后端直接返回空列表） */
+    suggestCompanyName: {
+        url: "/rest-v1/user/company-name/suggest",
+        method: "get",
+    },
+    /** 上报用户确认的公司名称（词库不存在时写入 Redis 并异步落库 MySQL） */
+    recordCompanyName: {
+        url: "/rest-v1/user/company-name/record",
+        method: "post",
+    },
     /** 保存当前用户时区偏好（timeZone 为空表示恢复跟随设备） */
     saveTimeZone: {
         url: "/seen/rest-v1/user/self-info/save-time-zone",
