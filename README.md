@@ -49,7 +49,7 @@
 | `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
 | `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
-| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路、`verify-typing-draft.mjs` 验证聊天输入草稿实时同步、`verify-login-sms-switch.mjs` 验证登录页验证码开关 |
+| `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路、`verify-typing-draft.mjs` 验证聊天输入草稿实时同步、`verify-login-sms-switch.mjs` 回归验证登录页已移除验证码开关、`verify-email-login.mjs` 验证邮箱验证码注册/登录 |
 
 ## 4 关键设计
 
@@ -91,10 +91,11 @@
 2. 接收端在聊天页既有 SSE 连接上监听命名事件 `typing`（默认事件仍为消息 ID 推送，保持旧客户端兼容），仅接受 `fromUserId` 等于当前聊天对象的事件，在输入栏上方展示「对方正在输入」与实时草稿文字（保留换行、长草稿自动滚到底部）；空草稿、对方停止输入超过 6 秒或收到新消息后自动隐藏；
 3. 草稿仅在内存中经 `seen-socket` 推送不落库，发送端网络异常静默忽略，不影响正常消息发送。
 
-### 4.7 登录页验证码登录开关
+### 4.7 登录页与邮箱验证码注册/登录
 
-1. 登录页默认关闭「使用验证码登录」开关，保持手机号直接登录；打开开关后展示「短信验证码」输入框与「发送验证码」按钮（请求 `POST /seen/public-v1/login/send-code` 获取 `smsId` 并进入 60 秒倒计时）；
-2. 登录请求 `POST /seen/public-v1/login/phone` 提交 `{phone, smsCode, smsId}`，开启开关时前端校验验证码非空；关闭开关会清空验证码与 `smsId`、停止倒计时并恢复手机号可编辑。
+1. 登录页不再展示「使用验证码登录」短信开关与短信验证码输入框，手机号页签直接以手机号登录（请求 `POST /seen/public-v1/login/phone`，短信验证码功能默认关闭）；
+2. 登录页提供「手机号登录 / 邮箱验证码登录」两个页签；选择邮箱页签后展示邮箱、邮箱验证码输入框与「发送验证码」按钮（60 秒倒计时，发送中锁定邮箱），点击「发送验证码」调用 `POST /seen/public-v1/login/email/send-code?email=...` 获取 `codeId`；
+3. 邮箱格式在前端先校验（与后端规则一致：去空白转小写、长度不超过 128、合法邮箱格式），为空或格式错误不发请求并提示；点击「登录 / 注册」调用 `POST /seen/public-v1/login/email` 提交 `{email, codeId, code}`，首次使用该邮箱登录时由后端自动完成注册，已注册邮箱直接登录，成功后保存登录令牌并同步时区。
 
 ## 5 版本与发布规范
 

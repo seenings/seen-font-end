@@ -11,6 +11,15 @@ export const API_PUBLIC = {
     url: "/public-v1/login/send-code",
     method: "post",
   },
+  // 邮箱验证码注册/登录：发送验证码与登录接口
+  sendEmailCode: {
+    url: "/seen/public-v1/login/email/send-code",
+    method: "post",
+  },
+  loginEmail: {
+    url: "/seen/public-v1/login/email",
+    method: "post",
+  },
   logout: {
     url: "/seen/public-v1/login/logout",
     method: "post",
