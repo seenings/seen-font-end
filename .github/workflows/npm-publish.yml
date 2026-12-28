@@ -24,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '26.15.1'
           registry-url: 'https://registry.npmjs.org/'
       # 推送标签时校验标签版本与 package.json 版本一致，避免打错标签发错包。
       - name: Verify tag matches package.json version

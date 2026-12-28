@@ -43,10 +43,10 @@
 | `src/main/ts/router` | 路由实例、`PathEnum` 路径常量、`SeenRouterUtils` 跳转工具 |
 | `src/main/ts/service` | 业务服务层（登录、照片等） |
 | `src/main/ts/context` | 浏览器能力封装（`navigator-util.ts`：剪贴板写入） |
-| `src/main/ts/util` | 工具方法（含视口尺寸 Hook `useViewportSize`） |
+| `src/main/ts/util` | 工具方法（含视口尺寸 Hook `useViewportSize`、页面加载态协调器 `consumer/page-loading.ts`） |
 | `src/main/vue/views` | 页面（目录即路由） |
-| `src/main/vue/components` | 公共组件（底部导航栏、返回、上传等） |
-| `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定，`base.css` 组件库变量 |
+| `src/main/vue/components` | 公共组件（底部导航栏、返回、上传、全局骨架屏 `consumer/SeenPageSkeleton.vue` 等） |
+| `src/main/css/assets` | 全局样式：`style.css` 颜色变量 / 工具类 / 视口锁定 / 页面过渡与按压反馈 / 空态样式，`base.css` 组件库变量 |
 | `public` | 静态资源：`icon` 图标、`img` 图片、`manifest.webmanifest` |
 | `test` | 独立测试页入口（测试页、多图上传、IndexedDB 照片标题、照片缓存），入口脚本位于 `src/main/ts/test` |
 | `scripts` | 辅助验证脚本：`verify-ios-keyboard.mjs` 模拟 iOS 软键盘布局、`verify-voice-panel.mjs` 验证桌面键盘录音交互、`verify-voice-mobile.mjs` 验证移动端触屏录音与播放链路、`verify-typing-draft.mjs` 验证聊天输入草稿实时同步、`verify-login-sms-switch.mjs` 回归验证登录页已移除验证码开关、`verify-email-login.mjs` 验证邮箱验证码注册/登录 |
@@ -103,6 +103,13 @@
 2. 后端返回的候选以列表展示在输入框下方，点击候选项回填输入框并收起列表；关闭弹窗或确认时自动清空候选与待触发定时器；
 3. 点击「确定」时调用 `POST /seen/rest-v1/user/company-name/record?companyName=...` 静默上报公司名称（归一化后为空不上报，失败不影响保存），后端仅在词库不存在时写入 Redis 并异步落库 MySQL；
 4. 联想匹配规则在 `src/main/ts/util/consumer/company-name-util.ts` 中实现（关键字归一化、是否联想、请求参数构造），对应单测 `src/test/ts/company-name-util.spec.ts`。
+
+### 4.9 页面加载态与交互体验
+
+1. `/consumer` 下所有页面在数据未到达时由全局骨架屏 `SeenPageSkeleton.vue` 统一覆盖，按路由自动匹配版式：聊天列表 `list`、推荐卡片 `card`、个人主页/好友资料 `profile`、聊天窗口 `chat`、表单设置 `form`、其余 `detail`，骨架顶部带「正在加载内容…」提示与流光动画；
+2. 加载协调器 `src/main/ts/util/consumer/page-loading.ts` 与 `seen-axios` 联动：路由进入后延迟 120ms 显示骨架（快请求不闪烁），统计首批业务请求，全部结束后保证最小展示 240ms 再淡出，最长 2.6 秒超时兜底；`WelcomePage`、`LoginPage`、`AboutSeen`、`PrivacySecurity`、`PageNotFound` 等静态页不显示骨架；
+3. `App.vue` 为路由视图增加 `seen-view` 淡入过渡，`style.css` 补充触屏按压反馈（`@media (hover: none)` 下按钮、单元格、图片等 `:active` 轻微变淡）与通用空态 `.seen-empty-state`（图标 + 主文案 + 说明），聊天申请列表与推荐页空态已接入；
+4. 加载协调器单测位于 `src/test/ts/page-loading.spec.ts`，覆盖版式映射、延迟显示与淡出、快速请求不闪烁、静态页跳过与超时兜底。
 
 ## 5 版本与发布规范
 

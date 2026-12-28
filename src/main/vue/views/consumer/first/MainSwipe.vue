@@ -6,7 +6,13 @@
     <template #default>
       <van-row :style="{ height: height - 140 + 'px' }" title="左右滑动">
         <van-col v-if="userMainInfos.length === 0" span="24">
-          无推荐的用户，请完善个人基本资料和补充个人经历有助于获取推荐用户。
+          <div class="seen-empty-state">
+            <div class="seen-empty-state__icon">
+              <van-icon name="friends-o"/>
+            </div>
+            <div>暂时没有推荐的用户</div>
+            <div class="seen-info-color seen-font-smaller">完善个人基本资料和补充个人经历，有助于获得更精准的推荐</div>
+          </div>
         </van-col>
         <van-swipe :loop="false">
           <van-swipe-item

@@ -297,3 +297,67 @@ body {
         height: 14px;
     }
 }
+
+/**
+ * ===== 页面切换与交互反馈 =====
+ * 配合 App.vue 的 transition 与全局骨架屏，让数据未到达与切换页面时更顺滑。
+ */
+
+/* 页面内容淡入过渡：新页面数据就绪后柔和出现 */
+.seen-view-enter-active {
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.seen-view-leave-active {
+    transition: opacity 0.12s ease;
+}
+
+.seen-view-enter-from {
+    opacity: 0;
+    transform: translateY(4px);
+}
+
+.seen-view-leave-to {
+    opacity: 0;
+}
+
+/* 触屏按压反馈：可点击控件被按下时轻微变淡，模拟原生 App 手感 */
+@media (hover: none) {
+    .van-button:active,
+    .van-cell:active,
+    .van-tab__text-wrapper:active,
+    .van-image:active,
+    .van-icon:active,
+    .van-field__icon:active,
+    .van-switch:active,
+    .van-radio__icon:active,
+    .van-checkbox__icon:active {
+        opacity: 0.68;
+        transition: opacity 0.08s ease;
+    }
+}
+
+/* 通用空态容器：列表无内容时的柔和占位，避免生硬文字贴边 */
+.seen-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 48px 24px;
+    color: #9095a0;
+    font-size: 14px;
+    text-align: center;
+}
+
+.seen-empty-state__icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4f6fa;
+    color: #b6bcc8;
+    font-size: 30px;
+}

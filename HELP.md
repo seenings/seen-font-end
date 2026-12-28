@@ -60,7 +60,7 @@ npm run build;
 ```powershell
 # 1. 提交代码变更
 git add .;
-git commit -m "增加公司名称吹了，增加邮箱注册；#112";
+git commit -m "feat: 多版本站点文档 #114";
 
 # 2. 拉取主线并变基
 git pull origin main --rebase;
