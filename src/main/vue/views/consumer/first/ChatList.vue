@@ -81,11 +81,14 @@
       <van-tabs v-model:active="applyActiveName">
         <van-tab name="收到的" title="收到的">
           <seen-blank-row/>
-          <van-list v-if="!recInfos || recInfos.length === 0">
-            <van-row>
-              <van-col span="24">没有收到的请求</van-col>
-            </van-row>
-          </van-list>
+          <!-- 空态：柔和图标与说明，替代生硬文字 -->
+          <div v-if="!recInfos || recInfos.length === 0" class="seen-empty-state">
+            <div class="seen-empty-state__icon">
+              <van-icon name="envelop-o"/>
+            </div>
+            <div>暂时没有收到新的申请</div>
+            <div class="seen-info-color seen-font-smaller">有人向你发起申请时会显示在这里</div>
+          </div>
           <van-list>
             <van-row v-for="(recInfo, index) in recInfos" :key="index">
               <van-col span="4">

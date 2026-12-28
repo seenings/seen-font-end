@@ -2,10 +2,13 @@ import type {AxiosInstance, AxiosResponse, InternalAxiosRequestConfig} from "axi
 import axios from "axios";
 import {showNotify} from "vant";
 import {envService} from "../config/sys/env";
+import {notifyRequestStarted, notifyRequestSettled} from "../util/consumer/page-loading.ts";
 
 let seenAxios: AxiosInstance = axios.create();
 seenAxios.interceptors.request.use(
     (config: InternalAxiosRequestConfig<object>) => {
+        // 通知页面加载协调器：有业务请求开始，等待数据到达后再淡出骨架
+        notifyRequestStarted();
         let tokenName = envService.getClientTokenName();
         config.headers[tokenName] = envService.getClientToken();
         return config;
@@ -17,12 +20,16 @@ const LOGIN_PATH = "/consumer/LoginPage";
 let redirectingToLogin = false;
 
 seenAxios.interceptors.response.use((res: AxiosResponse<string, object>) => {
+    // 任一请求完成（含失败）均递减计数，避免骨架因异常常驻
+    notifyRequestSettled();
     if (res.status === 500 || res.status == 400) {
         showNotify({message: res.status === 400 ? "请求参数有误" : "服务异常，请稍后重试", type: "danger"});
         console.error(res.data);
     }
     return res;
 }, (error) => {
+    // 请求失败同样递减计数，保证加载态及时退出
+    notifyRequestSettled();
     // 读取响应状态码，兼容无响应体的网络异常
     const res = error.response;
     const status = res?.status;

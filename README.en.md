@@ -43,10 +43,10 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 | `src/main/ts/router` | Router instance, `PathEnum` path constants, `SeenRouterUtils` navigation helpers |
 | `src/main/ts/service` | Business service layer (login, photos, etc.) |
 | `src/main/ts/context` | Browser capability wrappers (`navigator-util.ts`: clipboard write) |
-| `src/main/ts/util` | Utility helpers (including the viewport size hook `useViewportSize`) |
+| `src/main/ts/util` | Utility helpers (including the viewport size hook `useViewportSize` and the page loading coordinator `consumer/page-loading.ts`) |
 | `src/main/vue/views` | Pages (directory = route) |
-| `src/main/vue/components` | Shared components (bottom tab bar, back button, uploaders, etc.) |
-| `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock, `base.css` component library variables |
+| `src/main/vue/components` | Shared components (bottom tab bar, back button, uploaders, global skeleton `consumer/SeenPageSkeleton.vue`, etc.) |
+| `src/main/css/assets` | Global styles: `style.css` color variables / utility classes / viewport lock / page transitions and press feedback / empty states, `base.css` component library variables |
 | `public` | Static assets: `icon` icons, `img` images, `manifest.webmanifest` |
 | `test` | Standalone test page entries (test page, multi-photo upload, IndexedDB photo title, photo cache); entry scripts live in `src/main/ts/test` |
 | `scripts` | Helper verification scripts: `verify-ios-keyboard.mjs` simulates iOS soft keyboard layout, `verify-voice-panel.mjs` verifies desktop keyboard voice interactions, `verify-voice-mobile.mjs` verifies mobile touch voice input and playback, `verify-typing-draft.mjs` verifies real-time chat typing draft sync, `verify-login-sms-switch.mjs` regression-checks that the SMS code switch is removed from the login page, `verify-email-login.mjs` verifies email code registration/login |
@@ -103,6 +103,13 @@ Page directories map one-to-one to URLs (`vite-plugin-pages` generates routes fr
 2. Suggestions returned by the backend are listed under the field; tapping one fills the field and collapses the list; closing the popup or confirming clears the suggestions and any pending timer;
 3. Tapping "确定" (Confirm) silently reports the company name via `POST /seen/rest-v1/user/company-name/record?companyName=...` (nothing is reported when it normalises to empty, and failures never block saving); the backend writes it to Redis and persists it asynchronously to MySQL only when it is not already in the dictionary;
 4. The matching rules live in `src/main/ts/util/consumer/company-name-util.ts` (keyword normalisation, whether to suggest, request parameter building), covered by `src/test/ts/company-name-util.spec.ts`.
+
+### 4.9 Page Loading States and Interaction Polish
+
+1. Every page under `/consumer` is covered by the global skeleton `SeenPageSkeleton.vue` while data is loading, with the layout picked automatically from the route: chat list `list`, recommendation card `card`, profile / friend info `profile`, chat window `chat`, form & settings `form`, everything else `detail`; the skeleton shows a "正在加载内容…" hint and a shimmer animation on top;
+2. The loading coordinator `src/main/ts/util/consumer/page-loading.ts` cooperates with `seen-axios`: the skeleton appears 120 ms after route entry (fast requests never flash it), counts the initial business requests, fades out after they all settle while keeping a 240 ms minimum display time, and falls back to a 2.6 s timeout; static pages (`WelcomePage`, `LoginPage`, `AboutSeen`, `PrivacySecurity`, `PageNotFound`) skip the skeleton;
+3. `App.vue` adds a `seen-view` fade transition to the routed view, and `style.css` adds touch press feedback (buttons, cells, images fade slightly on `:active` under `@media (hover: none)`) plus a shared `.seen-empty-state` block (icon + title + description), already applied to the chat request list and the recommendation page;
+4. The coordinator is covered by `src/test/ts/page-loading.spec.ts` (variant mapping, delayed show and fade-out, fast requests without flashing, static-page skip, timeout fallback).
 
 ## 5 Versioning and Release Conventions
 
