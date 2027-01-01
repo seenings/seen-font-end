@@ -105,15 +105,31 @@
             </van-col>
           </van-row>
           <seen-blank-row/>
+          <!-- 旧版省市数据提醒：引导用户确认更新到民政部最新行政区划（池老师出品） -->
+          <van-notice-bar
+              v-if="showLegacyAddressConfirm"
+              left-icon="info-o"
+              color="#ad6800"
+              background="#fff7e6"
+              :scrollable="false"
+              wrapable
+          >
+            <template #default>
+              <span>您有旧版省市区数据，建议更新为民政部最新行政区划。</span>
+              <span class="seen-upgrade-link" @click="onClickUpgradeLegacyAddress">去更新</span>
+            </template>
+          </van-notice-bar>
           <van-row title="现居住地" @click="onClickCurrentResidenceEdit()">
             <van-col :span="10" class="seen-left">现居住地</van-col>
             <van-col :span="14" class="seen-right">
               <van-row>
                 <van-col :span="23">
                   {{
-                    CitiesUtils.valuesToText(
-                        cascaderColumns.cities,
-                        basicInformation.currentResidence
+                    AdminDivisionUtil.displayAddress(
+                        basicInformation.currentResidenceCodes,
+                        basicInformation.currentResidence,
+                        usingNewAdminDivision ? cascaderColumns.cities : [],
+                        cascaderColumns.citiesLegacy
                     )
                   }}
                 </van-col>
@@ -130,9 +146,11 @@
               <van-row>
                 <van-col :span="23">
                   {{
-                    CitiesUtils.valuesToText(
-                        cascaderColumns.cities,
-                        basicInformation.birthPlace
+                    AdminDivisionUtil.displayAddress(
+                        basicInformation.birthPlaceCodes,
+                        basicInformation.birthPlace,
+                        usingNewAdminDivision ? cascaderColumns.cities : [],
+                        cascaderColumns.citiesLegacy
                     )
                   }}
                 </van-col>
@@ -626,6 +644,7 @@ import {
 import {StatusCode} from "../../../../ts/model/sys/api-result.ts";
 import type {CascaderString} from "../../../../ts/model/sys/option.ts";
 import {CitiesUtils} from "../../../../ts/util/cities-util.ts";
+import {AdminDivisionUtil} from "../../../../ts/util/consumer/admin-division-util.ts";
 import {CompanyNameUtil} from "../../../../ts/util/consumer/company-name-util.ts";
 import {SchoolUtils} from "../../../../ts/util/consumer/school/school-util.ts";
 import {DateUtil} from "../../../../ts/util/date-util.ts";
@@ -650,6 +669,8 @@ const basicInformation = ref<BasicInformation>({
   maritalStatus: MaritalStatus["未婚"],
   currentResidence: ["1", "1"],
   birthPlace: ["1", "1"],
+  currentResidenceCodes: null,
+  birthPlaceCodes: null,
 });
 const editBasicInformation = ref<EditBasicInformation>({
   aliasName: "无昵称",
@@ -702,6 +723,14 @@ interface BasicInformation {
    * 婚姻状况
    */
   maritalStatus: number;
+  /**
+   * 现居住地新版行政区划代码 [省码, 地/县码]，旧数据为 null
+   */
+  currentResidenceCodes?: string[] | null;
+  /**
+   * 出生地新版行政区划代码 [省码, 地/县码]，旧数据为 null
+   */
+  birthPlaceCodes?: string[] | null;
 }
 
 const educationAndWork = ref<EducationAndWork>({
@@ -897,25 +926,78 @@ const onClickWeightOk = () => {
   showPicker.weight = false;
   basicInformation.value.weight = editBasicInformation.value.weight;
 };
+// 新版行政区划加载状态与旧数据待更新标记（池老师出品）
+const usingNewAdminDivision = ref(false);
+const showLegacyAddressConfirm = ref(false);
+const legacyAddressFields = ref<string[]>([]);
+// 打开地址选择器：新版数据时用民政部代码树，旧数据待升级时给默认首项避免空选
+const initAddressEditValue = (codes?: string[] | null, legacy?: string[]): string[] => {
+  if (usingNewAdminDivision.value) {
+    // 已有新版代码直接回填；旧数据进入新版选择器时预置首省首市，用户可直接确认更新
+    if (AdminDivisionUtil.isLegacyAddress(codes)) {
+      const first = cascaderColumns.cities[0];
+      const second = first?.c?.[0];
+      return first && second ? [first.v, second.v] : [];
+    }
+    return [...(codes ?? [])];
+  }
+  return [...(legacy ?? [])];
+};
 //现居地
 const onClickCurrentResidenceEdit = () => {
   showPicker.currentResidence = true;
-  editBasicInformation.value.currentResidence =
-      basicInformation.value.currentResidence;
+  editBasicInformation.value.currentResidence = initAddressEditValue(
+      basicInformation.value.currentResidenceCodes,
+      basicInformation.value.currentResidence
+  );
 };
 const onClickCurrentResidenceOk = () => {
   showPicker.currentResidence = false;
-  basicInformation.value.currentResidence =
-      editBasicInformation.value.currentResidence;
+  basicInformation.value.currentResidenceCodes = usingNewAdminDivision.value
+      ? [...editBasicInformation.value.currentResidence]
+      : null;
+  if (!usingNewAdminDivision.value) {
+    basicInformation.value.currentResidence = [...editBasicInformation.value.currentResidence];
+  }
+  refreshLegacyAddressConfirm();
 };
 //出生地
 const onClickBirthPlaceEdit = () => {
   showPicker.birthPlace = true;
-  editBasicInformation.value.birthPlace = basicInformation.value.birthPlace;
+  editBasicInformation.value.birthPlace = initAddressEditValue(
+      basicInformation.value.birthPlaceCodes,
+      basicInformation.value.birthPlace
+  );
 };
 const onClickBirthPlaceOk = () => {
   showPicker.birthPlace = false;
-  basicInformation.value.birthPlace = editBasicInformation.value.birthPlace;
+  basicInformation.value.birthPlaceCodes = usingNewAdminDivision.value
+      ? [...editBasicInformation.value.birthPlace]
+      : null;
+  if (!usingNewAdminDivision.value) {
+    basicInformation.value.birthPlace = [...editBasicInformation.value.birthPlace];
+  }
+  refreshLegacyAddressConfirm();
+};
+// 重新计算是否仍有旧版地址待更新
+const refreshLegacyAddressConfirm = () => {
+  legacyAddressFields.value = [
+    ...(AdminDivisionUtil.isLegacyAddress(basicInformation.value.currentResidenceCodes) ? ["currentResidence"] : []),
+    ...(AdminDivisionUtil.isLegacyAddress(basicInformation.value.birthPlaceCodes) ? ["birthPlace"] : []),
+  ];
+  showLegacyAddressConfirm.value = AdminDivisionUtil.shouldPromptUpgrade(
+      usingNewAdminDivision.value,
+      basicInformation.value.currentResidenceCodes,
+      basicInformation.value.birthPlaceCodes
+  );
+};
+// 点击「去更新」：打开第一个待更新地址的选择器
+const onClickUpgradeLegacyAddress = () => {
+  if (legacyAddressFields.value.includes("currentResidence")) {
+    onClickCurrentResidenceEdit();
+  } else if (legacyAddressFields.value.includes("birthPlace")) {
+    onClickBirthPlaceEdit();
+  }
 };
 //婚姻状况
 const onClickMaritalStatusEdit = () => {
@@ -1068,6 +1150,7 @@ const columns = reactive<
 });
 const cascaderColumns = reactive<Record<string, CascaderString[]>>({
   cities: [],
+  citiesLegacy: [],
   schools: [],
 });
 const dictWorkPosition = () => {
@@ -1090,14 +1173,31 @@ const dictYearIncome = () => {
     }
   });
 };
+// 加载旧版省市区树：仅供旧数据展示与源站不可用时的降级兜底
 const toProvinceAndCity = () => {
   const config = {
     ...API_PUBLIC.toProvinceAndCity,
   };
-  AJAX.request<CascaderString[]>(config).then((res) => {
+  AJAX.request<CascaderString[]>(config, "none").then((res) => {
     if ((res.code) === StatusCode.SUCCESS) {
-      cascaderColumns.cities = res.data;
+      cascaderColumns.citiesLegacy = res.data;
+      // 新版数据不可用时选择器降级使用旧版树
+      if (!usingNewAdminDivision.value) {
+        cascaderColumns.cities = res.data;
+      }
     }
+  }).catch(() => {});
+};
+// 优先加载民政部直连 + Redis 缓存的新版行政区划级联树；失败自动降级旧省市
+const loadAdminDivisionTree = () => {
+  AJAX.request<CascaderString[]>({...API_PUBLIC.adminDivisionCascaderTree}, "none").then((res) => {
+    if (res.code === StatusCode.SUCCESS && Array.isArray(res.data) && res.data.length > 0) {
+      cascaderColumns.cities = res.data;
+      usingNewAdminDivision.value = true;
+      refreshLegacyAddressConfirm();
+    }
+  }).catch(() => {
+    // 源站或缓存异常时不弹错，保持旧版省市可用
   });
 };
 const toProvinceAndSchool = () => {
@@ -1137,6 +1237,7 @@ const selfUserIdToBasicInformation = () => {
   AJAX.request<BasicInformation>(config).then((res) => {
     if ((res.code) === StatusCode.SUCCESS) {
       basicInformation.value = {...res.data};
+      refreshLegacyAddressConfirm();
     }
   });
 };
@@ -1166,6 +1267,7 @@ const goBack = () => {
   router.back();
 };
 onMounted(() => {
+  loadAdminDivisionTree();
   toProvinceAndCity();
   toProvinceAndSchool();
   dictWorkPosition();
@@ -1207,6 +1309,13 @@ onMounted(() => {
 /* 点击候选时的高亮反馈 */
 .company-suggest-item:active {
   background-color: #f2f3f5;
+}
+
+/* 旧版地址升级提醒中的操作链接 */
+.seen-upgrade-link {
+  color: #1989fa;
+  margin-left: 6px;
+  text-decoration: underline;
 }
 </style>
 ../../../config../../../http/basic-info-service-api../../../http/dict-service-api../../../http/public-service-api../../../model/consumer/school/Education../../../model/consumer/user-info/Sex../../../model/sys/api-result../../../model/sys/option../../../util/cities-util../../../util/consumer/school/school-util../../../util/date-util../../../util/map-util../../../util/record-util

@@ -28,6 +28,15 @@ export const API_PUBLIC = {
     url: "/public-v1/pub/province/to-province-and-city",
     method: "get",
   },
+  // 新版行政区划：民政部发布页直连 + Redis 缓存（默认优先，空结果降级旧省市）
+  adminDivisionCascaderTree: {
+    url: "/public-v1/pub/admin-division/cascader-tree",
+    method: "get",
+  },
+  adminDivisionActiveVersion: {
+    url: "/public-v1/pub/admin-division/active-version",
+    method: "get",
+  },
   toProvinceAndSchool: {
     url: "/public-v1/pub/school/to-province-and-school",
     method: "get",
